@@ -427,6 +427,7 @@ html[data-theme=dark] input:disabled{background:#0a1411;color:#6f857b}
 html[data-theme=dark] input::placeholder{color:#6f857b}
 html[data-theme=dark] input:focus,html[data-theme=dark] select:focus{background:#10201b;border-color:#34d399;box-shadow:0 0 0 4px #34d3992e}
 html[data-theme=dark] .yr option{background:#064e3b}
+html[data-theme=dark] .yr select{background:transparent;color:var(--gold2)}
 html[data-theme=dark] .info{background:#10241d;border-color:#1f4a3b;color:#a7f3d0}
 html[data-theme=dark] .tbx,html[data-theme=dark] .al{background:#2a2410;border-color:#5b4a14;color:#fcd34d}
 html[data-theme=dark] .al b{color:#fbbf24}
@@ -434,6 +435,19 @@ html[data-theme=dark] .btn.gray{background:#1b2f29;color:#cfe3da}
 html[data-theme=dark] .bar,html[data-theme=dark] .sk{background:#1b2f29}
 html[data-theme=dark] .lg:hover,html[data-theme=dark] .mc:hover{background:#ffffff0f}
 html[data-theme=dark] .stk{background:linear-gradient(transparent,#0a1411 35%)}
+/* menu samping mode terang: hijau muda; mode gelap tetap hijau tua */
+html:not([data-theme=dark]) .sb{background:linear-gradient(180deg,#f7fdf9,#dcfce7 90%);color:#14532d;border-right:1px solid #bbf7d0}
+html:not([data-theme=dark]) .sbh b{color:#14532d}
+html:not([data-theme=dark]) .sbh small,html:not([data-theme=dark]) .sbu{color:#166534}
+html:not([data-theme=dark]) .sbg{color:#15803d}
+html:not([data-theme=dark]) .sbi{color:#14532d}
+html:not([data-theme=dark]) .sbi:hover{background:#16a34a1f;color:#14532d}
+html:not([data-theme=dark]) .sbi.on{background:#fff;color:#0f766e;box-shadow:0 6px 14px -8px #14532d66}
+html:not([data-theme=dark]) .sbi.on::before{background:#0f766e}
+html:not([data-theme=dark]) .sbi.out{color:#b91c1c}
+html:not([data-theme=dark]) .sbi.out:hover{background:#dc26261a;color:#991b1b}
+html:not([data-theme=dark]) .sbf{border-top-color:#14532d1f}
+html:not([data-theme=dark]) .sbo a{color:#0f766e!important}
 html[data-theme=dark] .stk.in{background:linear-gradient(transparent,#12211c 35%)}
 html[data-theme=dark] .emi circle:first-child{fill:#0f3d34}
 html[data-theme=dark] input[type=file]::file-selector-button{background:#134e44;color:#99f6e4}
@@ -2286,7 +2300,7 @@ function sidebar(){
  return `<aside class="sb"><div class="sbh"><div class="logo">${boskuIcon(44)}</div><div><b>BOSku</b><small>${esc(cfg.namaSekolah)}</small><small class="sbs" id="sync">${SYN[sync]}</small></div></div>
   <nav class="sbn">${nav}</nav>
   <div class="sbf"><button class="sbi" title="Ciutkan / lebarkan menu" aria-label="Ciutkan atau lebarkan menu" onclick="sbTgl()">${ico('fold')}<span>Ciutkan menu</span></button></div>
-  <div class="sbo"><button class="sbi tm" title="Ganti mode terang/gelap" aria-label="Ganti mode terang atau gelap" onclick="temaTgl()">${ico('moon')}${ico('sun')}<span><b class="tl">Mode gelap</b><b class="td">Mode terang</b></span></button><div class="sbu" title="${esc(user&&user.email)}">${esc(user&&user.email)}</div><div class="sbu" style="white-space:normal;line-height:1.5">Dibuat oleh ${esc(KONTAK.nama)}<br>${kontakLink('#6ee7b7')}</div><button class="sbi out" title="Keluar" onclick="logout()">${ico('out')}<span>Keluar</span></button></div></aside>`;
+  <div class="sbo"><div class="sbu" title="${esc(user&&user.email)}">${esc(user&&user.email)}</div><div class="sbu" style="white-space:normal;line-height:1.5">Dibuat oleh ${esc(KONTAK.nama)}<br>${kontakLink('#6ee7b7')}</div><button class="sbi out" title="Keluar" onclick="logout()">${ico('out')}<span>Keluar</span></button></div></aside>`;
 }
 /* Judul halaman di atas isi: Dashboard = sapaan menurut jam, menu lain = nama menu + grup */
 function pgHead(){
@@ -2319,6 +2333,7 @@ function render(){
  $('app').innerHTML=`<div class="shell${sbMini?' mini':''}">${sidebar()}<div class="scrim" onclick="document.querySelector('.shell').classList.remove('open')"></div><div class="mainc"><div class="top">
   <div class="hdr"><button class="mbtn" aria-label="Buka menu" onclick="sbTgl()">${ico('menu')}</button>
    <div style="flex:1;min-width:0">${clkBox()}</div>
+   <button class="rfb tm" title="Ganti mode terang/gelap" aria-label="Ganti mode terang atau gelap" onclick="temaTgl()">${ico('moon')}${ico('sun')}</button>
    <button class="rfb" title="Muat ulang data" aria-label="Muat ulang data" onclick="refresh(this)">${ico('refresh')}</button>
    <div class="yr"><span>Sumber</span><select onchange="switchSrc(this.value)">${SRCS.map(s=>`<option value="${s.id}"${s.id===SRC?' selected':''}>${esc(s.nama)}</option>`).join('')}</select></div><div class="yr"><span>TA</span><select onchange="switchYr(this.value)">${yearList().map(y=>`<option value="${y}"${String(y)===yr?' selected':''}>${y}</option>`).join('')}</select></div>
    <div style="text-align:right;font-size:10px;line-height:1.4"><div>Bank <b>${rp(T.bank)}</b></div><div>Tunai <b>${rp(T.tunai)}</b></div></div></div>
