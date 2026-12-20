@@ -918,6 +918,7 @@ function imporCfg(){
    Pajak: terima (tgl lunas bayar) tunai +, stor (tgl stor pajak) tunai -
    Urutan hari yang sama: masuk, tarik, belanja(+terima pajak), stor pajak */
 const RANK={debet:0,tarik:1,kredit:2};
+const mo=r=>{const y=r.tanggal.slice(0,4),Y=String(yr);return y<Y?0:y>Y?13:getMonth(r.tanggal)}; /* 0 = tahun lalu, 13 = tahun depan */
 const sortTx=l=>[...l].sort((a,b)=>a.tanggal.localeCompare(b.tanggal)||RANK[a.jenis]-RANK[b.jenis]||(a.dibuat||'').localeCompare(b.dibuat||'')||a.id.localeCompare(b.id));
 function run(list,s0){
  s0=s0||sa;let bank=s0.bank,tunai=s0.tunai,err=null,n=0;const rows=[],ev=[];
@@ -937,7 +938,7 @@ function run(list,s0){
    else if(t.jenis==='tarik'){bank-=t.jumlah;tunai+=t.jumlah}
    else tunai-=t.jumlah;
    if(!err&&bank<0)err={t,k:'bank',v:bank};
-   if(!err&&tunai<0)err={t,k:'tunai',v:tunai};
+   if(!err&&tunai<0&&!(t.jenis==='kredit'&&t.pajak))err={t,k:'tunai',v:tunai}; /* belanja berpajak dicek setelah pajak diterima (event 't') */
    rows.push({...t,rt:'main',no:++n,bank,tunai});
   }else{
    const p=t.pajak,lb=(fP(p.kode)||{}).label||'',ter=e.k==='t';
@@ -953,7 +954,7 @@ function tot(){
  const masuk=s('debet'),tarik=s('tarik'),real=s('kredit');
  return{masuk,tarik,real,sisa:masuk-real,bank:sa.bank+masuk-tarik,tunai:sa.tunai+tarik-real};
 }
-const errMsg=e=>`${e.k==='bank'?'Saldo bank':'Saldo tunai'} tidak cukup untuk "${e.t.uraian}" (${tglS(e.t.tanggal)}), kurang ${rp(-e.v)}.${e.k==='tunai'?' Lakukan Tarik Dana dulu.':''}`;
+const errMsg=e=>`${e.k==='bank'?'Saldo bank':'Saldo tunai'} tidak cukup untuk "${e.t.uraian}" (${tglS(e.t.tanggal)}), kurang ${rp(-e.v)}.${e.k==='tunai'?`${e.t.jenis==='kredit'&&!e.t.pajak?` Saldo tunai sebelum belanja ini ${rp(e.v+e.t.jumlah)}.`:''} Lakukan Tarik Dana dulu.`:''}`;
 function commit(list,msg){
  list=renumber(list);
  const r=run(list);
@@ -1178,7 +1179,7 @@ function kompBulan(){
 function saldoBulan(){
  const now=new Date(),mx=+yr===now.getFullYear()?now.getMonth()+1:12,rows=R.rows,pts=[];
  let j=0,b=sa.bank,t=sa.tunai;
- for(let m=1;m<=mx;m++){while(j<rows.length&&getMonth(rows[j].tanggal)<=m){b=rows[j].bank;t=rows[j].tunai;j++}pts.push({m,b,t})}
+ for(let m=1;m<=mx;m++){while(j<rows.length&&mo(rows[j])<=m){b=rows[j].bank;t=rows[j].tunai;j++}pts.push({m,b,t})}
  const W=600,H=210,L=58,Rr=14,T=14,B=26,iw=W-L-Rr,ih=H-T-B,top=Math.max(1,...pts.map(p=>Math.max(p.b,p.t)))*1.1;
  const X=m=>+(L+(m-.5)*iw/12).toFixed(1),Y=v=>+(T+ih-Math.max(0,v)/top*ih).toFixed(1);
  const S=v=>v>=1e9?(v/1e9).toFixed(1)+' M':v>=1e6?(v/1e6).toFixed(v>=1e7?0:1)+' jt':v>=1e3?Math.round(v/1e3)+' rb':String(Math.round(v));
@@ -1496,12 +1497,13 @@ const mSel=(v,fn)=>`<select class="auto" onchange="${fn}=this.value;render()">${
 
 /* ─── LEMBAR BKU format Bos-K3 ─── */
 function bkuSheet(m,act){
- const prev=R.rows.filter(r=>getMonth(r.tanggal)<m),lp=prev[prev.length-1];
- const open=lp?lp.bank+lp.tunai:sa.bank+sa.tunai;
- const rows=R.rows.filter(r=>getMonth(r.tanggal)===m);
+ const prev=R.rows.filter(r=>mo(r)<m),lp=prev[prev.length-1];
+ const ob=lp?lp.bank:sa.bank,ot=lp?lp.tunai:sa.tunai,open=ob+ot,bl=m===1?`Desember ${yr-1}`:`${MO[m-1]} ${yr}`,tg1=tglN(`${yr}-${String(m).padStart(2,'0')}-01`);
+ const rows=R.rows.filter(r=>mo(r)===m);
  const q=Math.ceil(m/3),ac=h=>act?`<td>${h||''}</td>`:'';
  let pen=open,peng=0;
- let body=`<tr><td>${tglN(`${yr}-${String(m).padStart(2,'0')}-01`)}</td><td></td><td></td><td>Sisa saldo bulan ${m===1?'Desember':MO[m-1]}</td><td class="r">${n2(open)}</td><td class="r">-</td><td class="r">${n2(open)}</td>${ac()}</tr>`;
+ /* awal BKU: saldo bank, saldo tunai, lalu saldo seluruhnya (sama dengan BKU aplikasi sumber) */
+ let body=`<tr><td>${tg1}</td><td></td><td></td><td>Saldo Bank Bulan ${bl}</td><td class="r">${n2(ob)}</td><td class="r">-</td><td class="r">${n2(ob)}</td>${ac()}</tr><tr><td>${tg1}</td><td></td><td></td><td>Saldo Tunai Bulan ${bl}</td><td class="r">${n2(ot)}</td><td class="r">-</td><td class="r">${n2(open)}</td>${ac()}</tr>`;
  rows.forEach(r=>{
   const tax=r.rt==='tax';let a=0,b=0;
   if(r.jenis==='debet')a=r.jumlah;else if(r.jenis==='kredit')b=r.jumlah;else a=b=r.jumlah;
@@ -1527,7 +1529,7 @@ function bkuSheet(m,act){
 /* ─── LEMBAR BKU PAJAK (per bulan) ─── */
 function pjSheet(m){
  const tr=R.rows.filter(r=>r.rt==='tax'),sg=r=>r.tk==='t'?r.jumlah:-r.jumlah;
- const bef=r=>getMonth(r.tanggal)<m,cur=r=>getMonth(r.tanggal)===m;
+ const bef=r=>mo(r)<m,cur=r=>mo(r)===m;
  const open=tr.filter(bef).reduce((s,r)=>s+sg(r),0),rows=tr.filter(cur);
  let sal=open,pen=open,peng=0;
  let body=`<tr><td>${tglN(`${yr}-${String(m).padStart(2,'0')}-01`)}</td><td></td><td>Sisa saldo pajak bulan ${m===1?'Desember':MO[m-1]}</td><td class="r">${n2(open)}</td><td class="r">-</td><td class="r">${n2(open)}</td></tr>`;
@@ -1589,7 +1591,7 @@ function vBKU(){
   <div style="display:flex;gap:8px;align-items:center"><label style="margin:0">📅 Bulan:</label>${mSel(bkuM,'bkuM')}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn red" onclick="blnIds(bkuM).length?(delBln=bkuM,render()):toast('Tidak ada transaksi di ${MO[bkuM]}')">🗑️ Hapus Semua Transaksi ${MO[bkuM]}</button><button class="btn" onclick="printBKU()">🖨️ Cetak BKU (Landscape)</button></div></div>
  <div class="card wrap"><div style="min-width:720px">${bkuSheet(+bkuM,true)}</div></div>
- ${R.rows.some(r=>getMonth(r.tanggal)===+bkuM)?'':`<div class="card">${empty('bku',`Belum ada transaksi di ${MO[bkuM]}`,'Bulan ini baru ada saldo awal. Catat dana masuk, tarik dana, atau belanja untuk mengisinya.',[['➕ Input transaksi',"go('input')"]],1)}</div>`}`;
+ ${R.rows.some(r=>mo(r)===+bkuM)?'':`<div class="card">${empty('bku',`Belum ada transaksi di ${MO[bkuM]}`,'Bulan ini baru ada saldo awal. Catat dana masuk, tarik dana, atau belanja untuk mengisinya.',[['➕ Input transaksi',"go('input')"]],1)}</div>`}`;
 }
 /* ─── REKAPAN BELANJA: seperti BKU tanpa penerimaan & saldo, hanya belanja, per bulan (menurut tanggal lunas bayar) ─── */
 function vRkn(){
@@ -1610,7 +1612,7 @@ function vPj(){
   <div style="display:flex;gap:8px;align-items:center"><label style="margin:0">📅 Bulan:</label>${mSel(pjM,'pjM')}</div>
   <button class="btn" onclick="printPj()">🖨️ Cetak BKU Pajak</button></div>
  <div class="card wrap"><div style="min-width:640px">${pjSheet(+pjM)}</div></div>
- ${R.rows.some(r=>r.rt==='tax'&&getMonth(r.tanggal)===+pjM)?'':`<div class="card">${empty('bkupj',`Belum ada pajak di ${MO[pjM]}`,'Pajak tercatat otomatis saat Anda mencentang <b>Ada Pajak?</b> di belanja.',[['➕ Catat belanja',"go('input')"]],1)}</div>`}`;
+ ${R.rows.some(r=>r.rt==='tax'&&mo(r)===+pjM)?'':`<div class="card">${empty('bkupj',`Belum ada pajak di ${MO[pjM]}`,'Pajak tercatat otomatis saat Anda mencentang <b>Ada Pajak?</b> di belanja.',[['➕ Catat belanja',"go('input')"]],1)}</div>`}`;
 }
 function vRk(){
  return `<div class="card row" style="flex-wrap:wrap">
@@ -2093,8 +2095,9 @@ async function imFile(el){
  try{imBuild(await pdfRecs(f),f.name)}catch(e){IM={rows:[],skip:0,src:f.name,err:String(e&&e.message||e)};render()}
 }
 function imBuild(recs,src){
- const g=[],by={},rk=cfg.rekening||[];let n=0;
+ const g=[],by={},tr=[],rk=cfg.rekening||[];let n=0;
  recs.forEach(r=>{
+  if(r.keluar>0&&!r.kode&&/^Tarik Tunai/i.test(r.uraian)){n++;tr.push(r);return} /* tarik tunai: perlu, supaya saldo tunai cukup */
   if(!(r.keluar>0)||!/^5(\.\d+){4,}$/.test(r.kode)||/^(Terima|Setor)\b/.test(r.uraian))return; /* bukan belanja */
   n++;const k=r.bpu&&r.bpu+'|'+r.kode,o=k&&by[k];
   if(o){o.jml+=r.keluar;o.n++;if(!o.us.includes(r.uraian))o.us.push(r.uraian);return} /* no. bukti DAN rekening sama -> satu belanja, nominal dijumlah; rekening beda tetap terpisah */
@@ -2104,10 +2107,13 @@ function imBuild(recs,src){
   const u=b.us.join('; '),x=rk.find(y=>y.kode===b.kode),dup=tx.some(y=>y.jenis==='kredit'&&y.tanggal===b.tgl&&y.jumlah===b.jml&&y.uraian.trim().toLowerCase()===u.toLowerCase());
   return{id:uid(),on:!dup&&b.tgl.slice(0,4)===yr,tgl:b.tgl,uraian:u,jml:b.jml,kode:b.kode,bpu:b.bpu,gab:b.n>1?b.n:0,rek:x?x.id:'',dup,thn:b.tgl.slice(0,4)!==yr};
  });
+ tr.forEach(r=>{const dup=tx.some(y=>y.jenis==='tarik'&&y.tanggal===r.tgl&&y.jumlah===r.keluar);rows.push({id:uid(),on:!dup&&r.tgl.slice(0,4)===yr,tgl:r.tgl,uraian:'Tarik Tunai',jml:r.keluar,kode:'',bpu:'',gab:0,rek:'',dup,thn:r.tgl.slice(0,4)!==yr,tarik:true})});
+ rows.sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:0);
  IM={rows,skip:recs.length-n,src};render();scrollTo(0,0);
 }
 function imRek(i,id){const r=IM.rows[i],x=(cfg.rekening||[]).find(y=>y.id===id);r.rek=id;if(x)r.kode=x.kode;render()}
 const imTx=()=>IM?IM.rows.filter(r=>r.on&&r.uraian.trim()&&r.jml>0).map((r,i)=>{
+ if(r.tarik)return{id:r.id,dibuat:new Date(Date.now()+i).toISOString(),tanggal:r.tgl,tglTrx:'',noBukti:'',kode:'',uraian:'Tarik Tunai',komponen:'0',jenis:'tarik',jumlah:r.jml,ket:'',guruId:'',tukang:false,pajak:null,rapat:null,rek:''};
  const x=(cfg.rekening||[]).find(y=>y.id===r.rek),k=x&&rekKomp(x);
  return{id:r.id,dibuat:new Date(Date.now()+i).toISOString(),tanggal:r.tgl,tglTrx:r.tgl,noBukti:'',kode:r.kode,uraian:r.uraian.trim(),komponen:fK(k)?k:(fK('7')?'7':KOMP[0].kode),jenis:'kredit',jumlah:r.jml,ket:'',guruId:lastGuru(),tukang:false,pajak:null,rapat:null,rek:r.rek};
 }):[];
@@ -2115,28 +2121,28 @@ function imDo(){
  const l=imTx();if(!l.length)return;
  if(!commit([...tx,...l]))return;
  const m=getMonth(l[0].tanggal);IM=null;bkuM=String(m);tab='bku';render();scrollTo(0,0);
- toast(`✅ ${l.length} belanja diimpor. Pajak, pelaksana, dan NTPN dilengkapi lewat ✏️`,5000);
+ toast(`✅ ${l.length} transaksi diimpor. Pajak, pelaksana, dan NTPN dilengkapi lewat ✏️`,5000);
 }
 function vImpor(){
  const head=`<div class="card"><div class="ct">📥 Impor BKU dari PDF</div>
-  <div class="info">Mengambil <b>belanja</b> dari PDF BKU aplikasi lain: tanggal (lunas bayar), kode rekening, uraian, nominal. Dana masuk, tarik tunai, pajak, saldo, dan kode kegiatan dilewati. Isi <b>saldo awal</b> di Pengaturan dulu supaya saldo tunai cukup.</div>
+  <div class="info">Mengambil <b>belanja</b> dan <b>tarik tunai</b> dari PDF BKU aplikasi lain: tanggal, kode rekening, uraian, nominal. Dana masuk, pajak, saldo, dan kode kegiatan dilewati. Isi <b>saldo awal</b> di Pengaturan dulu supaya saldo tunai cukup.</div>
   <label class="btn" style="display:inline-block;margin:0">📄 Pilih File PDF<input type="file" accept="application/pdf,.pdf" style="display:none" onchange="imFile(this)"></label>
   </div>`;
  if(!IM)return head;
  if(!IM.rows.length)return head+`<div class="card">${IM.err?`<div class="info" style="background:#fef2f2;border-color:#fecaca;color:#991b1b">⚠️ PDF gagal dibaca: <b>${esc(IM.err)}</b><br>Periksa internet (pustaka pembaca PDF dimuat dari internet), lalu coba lagi. Kalau masih gagal, kirim tulisan di atas ke saya.</div>`:empty('impor','Tidak ada belanja terbaca','Pastikan ini PDF Buku Kas Umum bulanan dari aplikasi sumber.',[],1)}</div>`;
  const rk=cfg.rekening||[],sel=imTx(),tot=sel.reduce((s,t)=>s+t.jumlah,0),e=sel.length?run(renumber([...tx,...sel])).err:null;
- const sum=`<div class="info">${IM.rows.length} belanja terbaca dari ${esc(IM.src)}${IM.skip?` · ${IM.skip} baris lain dilewati (saldo, tarik, pajak, bunga)`:''}<br>Dipilih <b>${sel.length}</b> · Total <b>${rp(tot)}</b>${e?`<div style="color:#dc2626;font-weight:700;margin-top:4px">⚠️ ${esc(errMsg(e))} Isi saldo awal atau catat Tarik Dana dulu.</div>`:''}</div>`;
+ const sum=`<div class="info">${IM.rows.length} baris terbaca dari ${esc(IM.src)}${IM.skip?` · ${IM.skip} baris lain dilewati (saldo, pajak, bunga)`:''}<br>Dipilih <b>${sel.length}</b> · Total <b>${rp(tot)}</b>${e?`<div style="color:#dc2626;font-weight:700;margin-top:4px">⚠️ ${esc(errMsg(e))} Isi saldo awal atau catat Tarik Dana dulu.</div>`:''}</div>`;
  const cards=IM.rows.map((r,i)=>{
   const x=rk.find(y=>y.id===r.rek),k=x&&fK(rekKomp(x));
-  const note=r.dup?'<span style="color:#b45309">⚠️ Sudah ada di BKU (tanggal, uraian, jumlah sama), tidak dicentang</span>'
+  const note=r.tarik&&!r.dup&&!r.thn?'🏧 Tarik Tunai dari bank ke kas tunai':r.dup?'<span style="color:#b45309">⚠️ Sudah ada di BKU (tanggal, uraian, jumlah sama), tidak dicentang</span>'
    :r.thn?`<span style="color:#b45309">⚠️ Tahun ${r.tgl.slice(0,4)} berbeda dari tahun aktif ${yr}, tidak dicentang</span>`
    :x?`🔖 ${esc(r.kode)}${k?' · '+esc(k.nama):''}${r.bpu?' · '+esc(r.bpu)+' di PDF':''}`:`<span style="color:#dc2626">⚠️ Kode ${esc(r.kode)} belum ada di Daftar Rekening, pilih rekening atau tambah di Pengaturan</span>`;
   return `<div class="card" style="padding:12px;border-left:4px solid ${r.on?'#0f766e':'#d1d5db'};${r.on?'':'opacity:.7'}">
    <div class="row"><label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;min-height:32px"><input type="checkbox"${r.on?' checked':''} onchange="IM.rows[${i}].on=this.checked;render()"><b style="font-size:13px">${tglS(r.tgl)}</b></label><b style="color:#dc2626">${rp(r.jml)}</b></div>
    <input value="${esc(r.uraian)}" aria-label="Uraian" oninput="IM.rows[${i}].uraian=this.value">
-   <select aria-label="Nama rekening" onchange="imRek(${i},this.value)"><option value="">— Pilih nama rekening —</option>${rk.map(y=>`<option value="${y.id}"${y.id===r.rek?' selected':''}>${esc(y.nama)} (${esc(y.kode)})</option>`).join('')}</select>
+   ${r.tarik?'':`<select aria-label="Nama rekening" onchange="imRek(${i},this.value)"><option value="">— Pilih nama rekening —</option>${rk.map(y=>`<option value="${y.id}"${y.id===r.rek?' selected':''}>${esc(y.nama)} (${esc(y.kode)})</option>`).join('')}</select>`}
    <div style="font-size:11px;margin-top:4px;color:#6b7280">${note}${r.gab?`<br><span style="color:#7C3AED">🔗 Gabungan ${r.gab} baris ${esc(r.bpu)} dengan rekening sama, nominal dijumlah.</span>`:''}</div></div>`}).join('');
- return head+sum+cards+`<div class="stk" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="imDo()"${sel.length&&!e?'':' disabled'}>📥 Impor ${sel.length} Belanja</button><button class="btn gray" onclick="IM=null;render()">Batal</button></div>`;
+ return head+sum+cards+`<div class="stk" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="imDo()"${sel.length&&!e?'':' disabled'}>📥 Impor ${sel.length} Transaksi</button><button class="btn gray" onclick="IM=null;render()">Batal</button></div>`;
 }
 
 let logF='';
