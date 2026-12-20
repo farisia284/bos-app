@@ -1219,6 +1219,52 @@ function gabHtml(){
   </tbody></table></div>
   <div style="font-size:11px;color:#6b7280;margin-top:8px">Angka tiap sumber dana untuk tahun ${yr}. Nama sumber bisa diganti di Pengaturan → Manajemen BOS.</div></div>`;
 }
+/* ─── LAPORAN GABUNGAN: semua sumber dana untuk tahun aktif (dana masuk, belanja, komponen, saldo per bulan) ─── */
+function gabData(y){
+ const b=Array.from({length:13},()=>({i:0,o:0,k:{}}));let awal=0;
+ SRCS.forEach(({id:s})=>{const a=ld(SAK(y,s))||{bank:0,tunai:0};awal+=(a.bank||0)+(a.tunai||0);
+  (ld(TXK(y,s))||[]).forEach(x=>{const m=getMonth(x.tanggal);if(!(m>=1&&m<=12))return;
+   if(x.jenis==='debet')b[m].i+=x.jumlah;
+   if(x.jenis==='kredit'){b[m].o+=x.jumlah;b[m].k[x.komponen]=(b[m].k[x.komponen]||0)+x.jumlah}})});
+ let cum=awal;b.forEach((r,m)=>{if(m){cum+=r.i-r.o;r.s=cum}});
+ return b.slice(1);
+}
+function gabTabel(D){
+ const ths=MO.slice(1).map(m=>`<th style="text-align:right">${m.slice(0,3)}</th>`).join('');
+ return `<table style="width:100%;border-collapse:collapse;font-size:12px">
+  <tr><th style="text-align:left">Komponen</th>${ths}<th style="text-align:right">Jumlah</th></tr>
+  ${KOMP.map(k=>{const v=D.map(r=>r.k[k.kode]||0);return `<tr><td>${esc(k.nama)}</td>${v.map(x=>`<td style="text-align:right">${x?num(x):'-'}</td>`).join('')}<td style="text-align:right"><b>${num(v.reduce((a,x)=>a+x,0))}</b></td></tr>`}).join('')}
+ </table>`;
+}
+function gabCetak(){
+ const D=gabData(yr),names=SRCS.map(s=>esc(s.nama)).join(', ');
+ const rows=D.map((r,i)=>`<tr><td>${MO[i+1]}</td><td style="text-align:right">${num(r.i)}</td><td style="text-align:right">${num(r.o)}</td><td style="text-align:right">${num(r.s)}</td></tr>`).join('');
+ doPrint(`<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#000">${kopSp()}
+  <div style="text-align:center;font-weight:700;margin:14px 0 4px;font-size:14px">LAPORAN GABUNGAN DANA BOS TAHUN ${yr}</div>
+  <div style="text-align:center;margin-bottom:12px">Sumber dana: ${names}</div>
+  <table style="width:60%;margin:0 auto 16px;border-collapse:collapse" border="1" cellpadding="4"><tr><th>Bulan</th><th>Dana Masuk</th><th>Belanja</th><th>Saldo Kas Akhir Bulan</th></tr>${rows}
+  <tr><td><b>Jumlah</b></td><td style="text-align:right"><b>${num(D.reduce((a,r)=>a+r.i,0))}</b></td><td style="text-align:right"><b>${num(D.reduce((a,r)=>a+r.o,0))}</b></td><td></td></tr></table>
+  <div style="font-weight:700;margin:8px 0 4px">Belanja per Komponen per Bulan</div>
+  <table style="width:100%;border-collapse:collapse" border="1" cellpadding="3">${gabTabel(D).replace(/<table[^>]*>/,'').replace('</table>','')}</table></div>`,'landscape');
+}
+function vGabungan(){
+ const D=gabData(yr),T={i:D.reduce((a,r)=>a+r.i,0),o:D.reduce((a,r)=>a+r.o,0)},saldo=D[11].s;
+ const mx=Math.max(1,...D.map(r=>Math.max(r.i,r.o))),h=v=>Math.round(v/mx*110)+'px';
+ const mxS=Math.max(1,...D.map(r=>Math.abs(r.s))),hs=v=>Math.round(Math.abs(v)/mxS*110)+'px';
+ const kk=KOMP.map((k,i)=>({...k,c:PAL[i%PAL.length],v:D.reduce((a,r)=>a+(r.k[k.kode]||0),0)})).filter(k=>k.v>0),kt=Math.max(1,...kk.map(k=>k.v));
+ const sc=(l,v)=>`<div class="sc" style="background:#0f766e"><small>${l}</small><b>${v}</b></div>`;
+ return `<div class="row" style="margin-bottom:11px;flex-wrap:wrap;gap:8px"><div style="font-size:12px;color:#64748b">Gabungan ${SRCS.length} sumber dana · tahun ${yr}</div>
+   <button class="btn" onclick="gabCetak()">🖨️ Cetak Laporan Gabungan</button></div>
+ <div class="stats">${sc('💰 Total Dana Masuk',rp(T.i))}${sc('💸 Total Belanja',rp(T.o))}${sc('💼 Saldo Kas Akhir Tahun',rp(saldo))}</div>
+ <div class="card"><div class="ct">📈 Dana Masuk vs Belanja per Bulan ${yr}</div>
+  <div class="wrap"><div style="min-width:560px"><div class="mchart">${D.map((r,i)=>`<div class="mc" data-tip="${MO[i+1]} ${yr}|Dana masuk ${rp(r.i)}|Belanja ${rp(r.o)}"><div class="mb"><i style="height:${h(r.i)};background:#0369a1;--i:${i+1}"></i><i style="height:${h(r.o)};background:#f59e0b;--i:${i+1}"></i></div><span>${MO[i+1].slice(0,3)}</span></div>`).join('')}</div></div></div>
+  <div style="display:flex;gap:14px;font-size:11px;color:#64748b;margin-top:8px"><span><span class="dot" style="background:#0369a1"></span>Dana masuk</span><span><span class="dot" style="background:#f59e0b"></span>Belanja</span></div></div>
+ <div class="card"><div class="ct">💼 Saldo Kas per Bulan (akhir bulan) ${yr}</div>
+  <div class="wrap"><div style="min-width:560px"><div class="mchart">${D.map((r,i)=>`<div class="mc" data-tip="${MO[i+1]} ${yr}|Saldo kas ${rp(r.s)}"><div class="mb"><i style="height:${hs(r.s)};background:#0f766e;--i:${i+1}"></i></div><span>${MO[i+1].slice(0,3)}</span></div>`).join('')}</div></div></div></div>
+ <div class="card"><div class="ct">🍰 Belanja per Komponen ${yr}</div>
+  ${kk.length?kk.map(k=>`<div class="row" style="padding:5px 0;flex-wrap:wrap"><span style="min-width:150px;font-size:13px"><span class="dot" style="background:${k.c}"></span>${esc(k.nama)}</span><div class="bar" style="flex:1;min-width:120px"><i style="width:${k.v/kt*100}%;background:${k.c}"></i></div><b style="font-size:13px">${rp(k.v)}</b></div>`).join(''):'<div style="font-size:13px;color:#64748b">Belum ada belanja.</div>'}</div>
+ <div class="card"><div class="ct">🗓️ Komponen per Bulan ${yr}</div><div class="wrap">${gabTabel(D)}</div></div>`;
+}
 function vDash(){
  const T=tot(),tp=today();
  const pc=v=>cfg.pagu>0?Math.min(100,v/cfg.pagu*100):0;
@@ -2143,7 +2189,7 @@ function vSet(){
   </div></div>
 <div class="card" style="border-left:4px solid #0369a1"><div class="ct">🏷️ Sumber Dana</div>
   <div style="font-size:11px;color:#6b7280;margin:-4px 0 8px">Tiap sumber dana (mis. BOS Reguler, BOS Kinerja, BOS Daerah) punya transaksi, saldo, pagu, dan rencana sendiri. Pilih sumber di pojok kanan atas.</div>
-  ${SRCS.map(s=>`<div class="row" style="padding:6px 10px;background:#f0f9ff;border-radius:8px;margin-bottom:5px"><div style="font-weight:600;font-size:13px;min-width:0">${esc(s.nama)}${s.id==='reg'?' <small style="color:#6b7280">(bawaan)</small>':''}</div><div style="flex-shrink:0"><button class="ib" title="Ganti nama" aria-label="Ganti nama" onclick="renSrc('${s.id}')">✏️</button>${s.id==='reg'?'':`<button class="ib" style="color:#dc2626" title="Hapus" aria-label="Hapus" onclick="rmSrc('${s.id}')">🗑️</button>`}</div></div>`).join('')}
+  ${SRCS.map(s=>`<div class="row" style="padding:6px 10px;background:#0f766e1a;border-radius:8px;margin-bottom:5px"><div style="font-weight:600;font-size:13px;min-width:0">${esc(s.nama)}${s.id==='reg'?' <small style="color:#6b7280">(bawaan)</small>':''}</div><div style="flex-shrink:0"><button class="ib" title="Ganti nama" aria-label="Ganti nama" onclick="renSrc('${s.id}')">✏️</button>${s.id==='reg'?'':`<button class="ib" style="color:#dc2626" title="Hapus" aria-label="Hapus" onclick="rmSrc('${s.id}')">🗑️</button>`}</div></div>`).join('')}
   <div class="g2" style="margin-top:9px"><div><label>Nama sumber dana baru</label><input id="src-nama" placeholder="Contoh: BOS Kinerja"></div><div style="display:flex;align-items:flex-end"><button class="btn blue" onclick="addSrc()">+ Tambah Sumber</button></div></div></div>
  <div class="card" style="border-left:4px solid #CA8A04"><div class="ct">💰 Pagu ${esc(srcNama(SRC))}</div>
   <div class="g2"><div><label>Pagu Dana BOS (Rp) — khusus tahun ${yr}</label><input inputmode="numeric" value="${d.pagu?Number(d.pagu).toLocaleString('id-ID'):''}" oninput="cs('pagu',fmt(this,'tb-pagu'));rnSt()"><div class="tbx" id="tb-pagu" style="display:${d.pagu>0?'block':'none'}">✍️ ${terbilang(d.pagu)}</div></div></div>
@@ -2178,8 +2224,9 @@ function vSet(){
 
 /* ═════════ RENDER ═════════ */
 /* [id, label, grup]. Ikon = IC[id]. Menambah menu baru: tambah di sini + IC + views di render() */
-const TABS=[['dashboard','Dashboard','Harian'],['input','Input','Harian'],['impor','Impor BKU (PDF)','Harian'],['rkn','Rekapan Belanja','Harian'],['riwayat','Riwayat','Harian'],['bku','BKU','Buku Kas'],['bkupj','BKU Pajak','Buku Kas'],['rekap','Rekap Pajak','Buku Kas'],['a2','Form A2','Pembayaran'],['a2t','A2 Tukang','Pembayaran'],['sp','Surat Pesanan (SP)','Pembayaran'],['sppd','SPPD','Pembayaran'],['rapat','Rapat','Pembayaran'],['dok','Dokumen Lain','Pembayaran'],['lamp','Lampiran Foto','Pembayaran'],['log','Riwayat Aktivitas','Sistem'],['set','Pengaturan','Sistem']];
+const TABS=[['dashboard','Dashboard','Harian'],['gabungan','Laporan Gabungan','Harian'],['input','Input','Harian'],['impor','Impor BKU (PDF)','Harian'],['rkn','Rekapan Belanja','Harian'],['riwayat','Riwayat','Harian'],['bku','BKU','Buku Kas'],['bkupj','BKU Pajak','Buku Kas'],['rekap','Rekap Pajak','Buku Kas'],['a2','Form A2','Pembayaran'],['a2t','A2 Tukang','Pembayaran'],['sp','Surat Pesanan (SP)','Pembayaran'],['sppd','SPPD','Pembayaran'],['rapat','Rapat','Pembayaran'],['dok','Dokumen Lain','Pembayaran'],['lamp','Lampiran Foto','Pembayaran'],['log','Riwayat Aktivitas','Sistem'],['set','Pengaturan','Sistem']];
 const IC={
+ gabungan:'<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
  dashboard:'<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
  input:'<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>',
  riwayat:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
@@ -2268,7 +2315,7 @@ function render(){
  const sbS=document.querySelector('.sbn')?.scrollTop||0; /* innerHTML ganti sidebar: simpan posisi scroll menu */
  R=run(tx);const T=tot();
  try{sessionStorage.setItem(VK,JSON.stringify({tab,yr,setT,src:SRC}))}catch(e){}
- const views={dashboard:vDash,input:vInput,rkn:vRkn,riwayat:vRiw,bku:vBKU,bkupj:vPj,rekap:vRk,a2:()=>vList('a2'),a2t:()=>vList('a2t'),sp:()=>vList('sp'),sppd:vSppd,rapat:vRapat,dok:vDok,lamp:vLamp,impor:vImpor,log:vLog,set:vSet};
+ const views={dashboard:vDash,gabungan:vGabungan,input:vInput,rkn:vRkn,riwayat:vRiw,bku:vBKU,bkupj:vPj,rekap:vRk,a2:()=>vList('a2'),a2t:()=>vList('a2t'),sp:()=>vList('sp'),sppd:vSppd,rapat:vRapat,dok:vDok,lamp:vLamp,impor:vImpor,log:vLog,set:vSet};
  $('app').innerHTML=`<div class="shell${sbMini?' mini':''}">${sidebar()}<div class="scrim" onclick="document.querySelector('.shell').classList.remove('open')"></div><div class="mainc"><div class="top">
   <div class="hdr"><button class="mbtn" aria-label="Buka menu" onclick="sbTgl()">${ico('menu')}</button>
    <div style="flex:1;min-width:0">${clkBox()}</div>
