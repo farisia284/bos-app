@@ -650,7 +650,10 @@ async function flush(){
  keys.forEach(k=>{if(pend[k]===sent[k])delete pend[k]});
  if(Object.keys(pend).length){clearTimeout(sTimer);sTimer=setTimeout(flush,300)}else setSync('ok');
 }
-const TXK=y=>'bos4-tx-'+y, SAK=y=>'bos4-sa-'+y, CFGK='bos4-cfg', PRK=y=>'bos4-pr-'+y, YK='bos4-years', LBK='bos-lastbk'; /* LBK sengaja tanpa awalan bos4- supaya tidak ikut masuk file cadangan */
+/* Sumber dana: BOS Reguler (id 'reg') memakai kunci lama tanpa akhiran; sumber lain diberi akhiran -<id> */
+let SRC='reg',SRCS=[{id:'reg',nama:'BOS Reguler'}];const SRCK='bos4-srcs',sfx=s=>s==='reg'?'':'-'+s;
+const TXK=(y,s=SRC)=>'bos4-tx-'+y+sfx(s), SAK=(y,s=SRC)=>'bos4-sa-'+y+sfx(s), CFGK='bos4-cfg', PRK=y=>'bos4-pr-'+y, PSK=(y,s=SRC)=>'bos4-ps-'+y+'-'+s, YK='bos4-years', LBK='bos-lastbk';
+const PERSRC=['pagu','rencana','noAwal']; /* pengaturan per sumber dana; sisanya (profil, guru, rekening, komponen) dipakai bersama */ /* LBK sengaja tanpa awalan bos4- supaya tidak ikut masuk file cadangan */
 
 /* ─── LOGO BOSku (dipakai di login & sidebar; sama dengan icon.svg) ─── */
 const boskuIcon=s=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${s}" height="${s}" role="img" aria-label="Logo BOSku"><defs><linearGradient id="bkg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#10b981"/><stop offset="1" stop-color="#064e3b"/></linearGradient></defs><rect x="24" y="24" width="464" height="464" rx="126" fill="url(#bkg)"/><path d="M137 370V240a17 17 0 0 1 17-17h31a17 17 0 0 1 17 17v130zm82 0V187a17 17 0 0 1 17-17h31a17 17 0 0 1 17 17v183zm82 0V137a17 17 0 0 1 17-17h31a17 17 0 0 1 17 17v233z" fill="#fff" opacity=".96"/><path d="m146 208 86-52 67 28 78-69" fill="none" stroke="#fbbf24" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><circle cx="377" cy="115" r="13" fill="#fbbf24" stroke="#fff" stroke-width="7"/><path d="M128 389h256" stroke="#a7f3d0" stroke-width="12" stroke-linecap="round" opacity=".9"/></svg>`;
@@ -766,7 +769,7 @@ async function start(){
  cfg={...DEF_CFG,...(ld(CFGK)||{})};
 /* Setelah refresh: kembali ke menu, sub-menu Pengaturan, dan tahun terakhir (disimpan per tab, hilang saat tab ditutup) */
  let sv0={};try{sv0=JSON.parse(sessionStorage.getItem(VK))||{}}catch(e){}
- loadYear(/^\d{4}$/.test(sv0.yr)?sv0.yr:String(new Date().getFullYear()));
+ SRC=sv0.src||'reg';reloadSrc(/^\d{4}$/.test(sv0.yr)?sv0.yr:String(new Date().getFullYear()));
  if(TABS.some(t=>t[0]===sv0.tab))tab=sv0.tab;
  if(['akun','profil','bos','bahaya'].includes(sv0.setT))setT=sv0.setT;
  newForm();
@@ -790,7 +793,7 @@ async function refresh(m){
  if(Object.keys(pend).length)return;
  let ch=false;new Set([...Object.keys(o),...Object.keys(DB)]).forEach(k=>{if(canon(o[k])!==canon(DB[k]))ch=true});
  if(!ch){m&&toast('✅ Data sudah terbaru');return}
- DB=o;loadYear(yr);render();toast(m?'🔄 Data dimuat ulang':'🔄 Data diperbarui dari perangkat lain');
+ DB=o;reloadSrc();render();toast(m?'🔄 Data dimuat ulang':'🔄 Data diperbarui dari perangkat lain');
 }
 /* File cadangan: {app,versi,tanggal,data}. File lama (tanpa header, isinya langsung kunci bos4-*) tetap diterima. */
 const lbkTxt=()=>{const l=ld(LBK);return l?'Cadangan terakhir: '+tglJam(l):'Belum pernah unduh cadangan'};
@@ -814,11 +817,11 @@ function importDb(el){
  rd.onload=()=>{
   el.value=''; /* supaya file yang sama bisa dipilih lagi */
   let p;try{p=bkParse(rd.result)}catch(e){toast('⚠️ File cadangan tidak valid');return}
-  const th=p.ks.filter(k=>/^bos4-tx-\d{4}$/.test(k)).sort().map(k=>`Tahun ${k.slice(-4)}: ${p.d[k].length} transaksi`);
+  const th=p.ks.filter(k=>/^bos4-tx-\d{4}(-|$)/.test(k)).sort().map(k=>{const m=k.match(/^bos4-tx-(\d{4})(?:-(.+))?$/),nm=m[2]?((p.d[SRCK]||[]).find(x=>x.id===m[2])||{nama:m[2]}).nama:'BOS Reguler';return `Tahun ${m[1]} · ${nm}: ${p.d[k].length} transaksi`});
   if(!confirm(`Pulihkan cadangan${p.tgl?' tanggal '+tglJam(p.tgl):''}?\n\n${th.join('\n')||'(tidak ada transaksi)'}\n\nData dengan nama sama akan ditimpa. Data sekarang diunduh otomatis dulu sebagai pengaman.`))return;
   exportDb('sebelum-pulih-bos');
   p.ks.filter(k=>k!==LOGK).forEach(k=>sv(k,p.d[k])); /* riwayat aktivitas tidak ikut tertimpa */
-  addLog('pulihkan','Cadangan'+(p.tgl?' tanggal '+tglJam(p.tgl):''));cfg={...DEF_CFG,...(ld(CFGK)||{})};loadYear(yr);render();toast('✅ Cadangan dipulihkan');
+  addLog('pulihkan','Cadangan'+(p.tgl?' tanggal '+tglJam(p.tgl):''));reloadSrc();render();toast('✅ Cadangan dipulihkan');
  };
  rd.readAsText(f);
 }
@@ -832,7 +835,7 @@ let dashTab='bulan',rkM=nowM,bkuM=nowM,pjM=nowM,pMo=nowM,rkT=+nowM<=6?'1':'2',rk
 /* Daftar tahun: tahun lalu, ini, depan + tahun yang sudah ada datanya + tahun yang ditambah operator */
 function yearList(){
  const y0=new Date().getFullYear(),s=new Set([...(ld(YK)||[]),+yr,y0-1,y0,y0+1]);
- Object.keys(DB).forEach(k=>{const m=k.match(/^bos4-tx-(\d{4})$/);if(m)s.add(+m[1])});
+ Object.keys(DB).forEach(k=>{const m=k.match(/^bos4-tx-(\d{4})(?:-|$)/);if(m)s.add(+m[1])});
  return[...s].sort();
 }
 
@@ -878,10 +881,13 @@ function autoNo(){
 function newForm(){clearDraft();F=initForm();autoNo()}
 /* Seluruh pengaturan disimpan per tahun (bos4-pr-<tahun>); cfg = pengaturan tahun aktif.
    Tahun tanpa catatan memakai bos4-cfg lama (tidak ditulis lagi). shortcut: pagu/rencana lama hanya terbawa ke tahun yang punya transaksi. */
-const cfgOf=y=>({...DEF_CFG,...(ld(CFGK)||{}),...ld(PRK(y))});
-function loadYear(y){yr=y;tx=renumber(ld(TXK(y))||[]);sa=ld(SAK(y))||{bank:0,tunai:0};
- cfg=cfgOf(y);if(!ld(PRK(y))&&!ld(TXK(y))){cfg.pagu=0;cfg.rencana=[]}applyKomp()}
-function simpanCfg(){applyKomp();sv(PRK(yr),cfg);tx=renumber(tx);sv(TXK(yr),tx);if(!editId)autoNo()}
+const perPick=()=>Object.fromEntries(PERSRC.map(k=>[k,cfg[k]]));
+const perOf=(y,s=SRC)=>{const p=ld(PSK(y,s))||(s==='reg'?ld(PRK(y)):null)||{};return Object.fromEntries(PERSRC.filter(k=>k in p).map(k=>[k,p[k]]))};
+const cfgOf=(y,s=SRC)=>{const x={...DEF_CFG,...(ld(CFGK)||{}),...ld(PRK(y))};PERSRC.forEach(k=>delete x[k]);return{pagu:0,rencana:[],noAwal:'',...x,...perOf(y,s)}};
+function loadYear(y){yr=y;tx=renumber(ld(TXK(y))||[]);sa=ld(SAK(y))||{bank:0,tunai:0};cfg=cfgOf(y);applyKomp()}
+/* muat ulang daftar sumber dana, lalu data sumber yang aktif; sumber yang sudah tidak ada kembali ke BOS Reguler */
+function reloadSrc(y=yr){SRCS=ld(SRCK)||[{id:'reg',nama:'BOS Reguler'}];if(!SRCS.some(s=>s.id===SRC))SRC='reg';loadYear(y)}
+function simpanCfg(){applyKomp();const shr={...cfg};PERSRC.forEach(k=>delete shr[k]);sv(PRK(yr),shr);sv(PSK(yr),perPick());tx=renumber(tx);sv(TXK(yr),tx);if(!editId)autoNo()}
 /* salin profil, guru, rekening, no. bukti dari tahun sebelumnya; pagu & rencana tidak ikut. Tahun sebelumnya tidak disentuh. */
 function imporCfg(){
  const py=String(+yr-1);
@@ -1172,6 +1178,47 @@ function saldoBulan(){
   <div class="g2" style="margin-bottom:8px">${box(BC,'Saldo bank · akhir '+MO[e.m],e.b)}${box(TC,'Kas tunai · akhir '+MO[e.m],e.t,'5 3')}</div>
   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Grafik garis saldo bank dan kas tunai akhir tiap bulan">${grid}${lab}${ln('b',BC)}${ln('t',TC,'6 4')}${hov}</svg></div>`;
 }
+/* ─── SUMBER DANA: BOS Reguler, BOS Kinerja, BOS Daerah, dst. Tiap sumber punya transaksi, saldo, pagu, rencana sendiri ─── */
+const srcNama=id=>(SRCS.find(s=>s.id===id)||{nama:id}).nama;
+function switchSrc(id){if(!SRCS.some(s=>s.id===id))return;cfgD=null;IM=null;SRC=id;loadYear(yr);editId=null;rkTgl='';newForm();render();toast('🏷️ Sumber dana: '+srcNama(id))}
+function addSrc(){
+ const n=($('src-nama').value||'').trim();if(!n){toast('⚠️ Isi nama sumber dana dulu');return}
+ if(SRCS.some(s=>s.nama.toLowerCase()===n.toLowerCase())){toast('⚠️ Nama itu sudah dipakai');return}
+ const id='s'+uid();SRCS=[...SRCS,{id,nama:n}];sv(SRCK,SRCS);addLog('sumber dana','Tambah sumber dana: '+n);
+ SRC=id;cfgD=null;loadYear(yr);newForm();render();toast('✅ Sumber dana '+n+' ditambahkan');
+}
+function renSrc(id){
+ const x=SRCS.find(s=>s.id===id);if(!x)return;const n=(prompt('Nama baru untuk sumber dana:',x.nama)||'').trim();
+ if(!n||n===x.nama)return;SRCS=SRCS.map(s=>s.id===id?{...s,nama:n}:s);sv(SRCK,SRCS);addLog('sumber dana','Ganti nama sumber dana jadi '+n);render();toast('✅ Nama sumber dana diganti');
+}
+function rmSrc(id){
+ const x=SRCS.find(s=>s.id===id);if(!x||id==='reg')return;
+ if(Object.keys(DB).some(k=>k.startsWith('bos4-tx-')&&k.endsWith(sfx(id))&&(DB[k]||[]).length)){toast('⚠️ Sumber ini masih punya transaksi. Kosongkan dulu datanya (Zona Berbahaya), baru bisa dihapus',6000);return}
+ if(!confirm(`Hapus sumber dana "${x.nama}"?`))return;
+ SRCS=SRCS.filter(s=>s.id!==id);sv(SRCK,SRCS);addLog('sumber dana','Hapus sumber dana: '+x.nama);
+ if(SRC===id){SRC='reg';cfgD=null;loadYear(yr);newForm()}
+ render();toast('🗑️ Sumber dana dihapus');
+}
+const PAL=['#0f766e','#7C3AED','#f59e0b','#0369a1','#dc2626','#16a34a'];
+function ringkas(s,y=yr){
+ const t=ld(TXK(y,s))||[],a=ld(SAK(y,s))||{bank:0,tunai:0},c=cfgOf(y,s);
+ const sum=j=>t.filter(x=>x.jenis===j).reduce((n,x)=>n+x.jumlah,0);
+ const masuk=sum('debet'),tarik=sum('tarik'),real=sum('kredit');
+ return{nama:srcNama(s),pagu:+c.pagu||0,masuk,real,bank:(a.bank||0)+masuk-tarik,tunai:(a.tunai||0)+tarik-real};
+}
+/* gabungan semua sumber dana untuk tahun aktif: total + rincian per sumber (tampil jika sumbernya lebih dari satu) */
+function gabHtml(){
+ const rs=SRCS.map((s,i)=>({...ringkas(s.id),c:PAL[i%PAL.length]})),pct=(a,b)=>b>0?Math.min(100,a/b*100):0;
+ const TH='padding:8px 6px;font-size:12px;color:#64748b;border-bottom:1px solid #e5e7eb;font-weight:700;text-align:right;',TD='padding:9px 6px;border-bottom:1px solid #ecfdf5;font-size:13px;vertical-align:middle;';
+ const T=rs.reduce((o,r)=>({pagu:o.pagu+r.pagu,masuk:o.masuk+r.masuk,real:o.real+r.real,kas:o.kas+r.bank+r.tunai}),{pagu:0,masuk:0,real:0,kas:0});
+ const sc=(l,v,sub)=>`<div class="sc" style="background:#0f766e"><small>${l}</small><b>${v}</b>${sub?`<div style="font-size:10px;opacity:.9;margin-top:3px">${sub}</div>`:''}</div>`;
+ return `<div class="card" style="border-left:4px solid #0f766e"><div class="ct">🧮 Gabungan Semua Sumber Dana ${yr}</div>
+  <div class="stats" style="margin:0 0 12px">${sc('💰 Total Pagu',rp(T.pagu))}${sc('💰 Total Dana Masuk',rp(T.masuk))}${sc('💸 Total Dibelanjakan',rp(T.real),`${pct(T.real,T.pagu).toFixed(0)}% dari total pagu`)}${sc('💼 Total Kas',rp(T.kas))}</div>
+  <div style="overflow-x:auto"><table style="min-width:560px;width:100%;border-collapse:collapse"><thead><tr><th style="${TH}text-align:left">Sumber Dana</th><th style="${TH}">Pagu</th><th style="${TH}">Dana Masuk</th><th style="${TH}">Dibelanjakan</th><th style="${TH}">Sisa Pagu</th><th style="${TH}text-align:left;min-width:130px">Terpakai</th></tr></thead><tbody>
+  ${rs.map(r=>`<tr><td style="${TD}"><span class="dot" style="background:${r.c}"></span><b>${esc(r.nama)}</b></td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.pagu)}</td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.masuk)}</td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.real)}</td><td style="${TD}text-align:right;white-space:nowrap">${rp(Math.max(0,r.pagu-r.real))}</td><td style="${TD}min-width:130px"><div class="bar"><i style="width:${pct(r.real,r.pagu)}%;background:${r.c}"></i></div><small>${pct(r.real,r.pagu).toFixed(0)}%</small></td></tr>`).join('')}
+  </tbody></table></div>
+  <div style="font-size:11px;color:#6b7280;margin-top:8px">Angka tiap sumber dana untuk tahun ${yr}. Nama sumber bisa diganti di Pengaturan → Manajemen BOS.</div></div>`;
+}
 function vDash(){
  const T=tot(),tp=today();
  const pc=v=>cfg.pagu>0?Math.min(100,v/cfg.pagu*100):0;
@@ -1206,10 +1253,11 @@ function vDash(){
   ${card('💸 Sudah Dibelanjakan',rp(T.real),'#0f766e',`Total belanja tahun ini<br>${pc(T.real).toFixed(0)}% dari pagu`)}
   ${card('📦 Sisa Pagu',rp(sisaPagu),tipis?'#dc2626':'#0f766e',tipis?'Hampir habis, pagu tinggal sedikit':'Masih boleh dibelanjakan')}
  </div>`;
+ const gab=SRCS.length>1?gabHtml():'';
  /* buku kas masih kosong: panduan langkah pertama, bukan deretan angka nol */
  if(!tx.length){
   const py=String(+yr-1),prev=!!(ld(TXK(py))||ld(SAK(py))),noSa=!sa.bank&&!sa.tunai;
-  return stats+`<div class="card">${empty('input',`Yuk mulai catat BOS ${yr}`,`Buku kas ${yr} masih kosong. Urutan yang biasa dipakai:<ol class="ems"><li>Isi <b>saldo awal</b> (sisa bulan Desember)</li><li>Catat <b>dana masuk</b> BOS</li><li><b>Tarik dana</b> ke tunai, lalu catat belanja</li></ol>`,[['➕ Catat dana masuk',"go('input')"],...(prev&&noSa?[[`🔄 Ambil saldo dari Des ${+yr-1}`,'carry()']]:[]),['⚙️ Atur saldo awal',"go('set')"]])}</div>`;
+  return gab+stats+`<div class="card">${empty('input',`Yuk mulai catat BOS ${yr}`,`Buku kas ${yr} masih kosong. Urutan yang biasa dipakai:<ol class="ems"><li>Isi <b>saldo awal</b> (sisa bulan Desember)</li><li>Catat <b>dana masuk</b> BOS</li><li><b>Tarik dana</b> ke tunai, lalu catat belanja</li></ol>`,[['➕ Catat dana masuk',"go('input')"],...(prev&&noSa?[[`🔄 Ambil saldo dari Des ${+yr-1}`,'carry()']]:[]),['⚙️ Atur saldo awal',"go('set')"]])}</div>`;
  }
  const pt=pc(T.real);
  const serap=`<div class="card"><div class="row" style="font-size:13px;margin-bottom:7px;flex-wrap:wrap"><span>🎯 Pagu terpakai</span><b>${cfg.pagu>0?`${rp(T.real)} dari ${rp(cfg.pagu)} (${pt.toFixed(1)}%)`:'Pagu belum diisi — isi di Pengaturan → Manajemen BOS'}</b></div>
@@ -1235,7 +1283,7 @@ function vDash(){
  <div class="card"><div class="ct">🔔 Perlu Perhatian</div>
   ${al.length?al.map(([t,i,l,v])=>`<div class="row al" onclick="go('${t}')"><span>${i} ${l}</span><b>${v} ›</b></div>`).join(''):'<div style="font-size:13px;color:#065f46">✅ Semua beres, tidak ada yang perlu ditindaklanjuti.</div>'}
  </div>
- ${stats}
+ ${gab}${stats}
  ${serap}
  <div class="dg"><div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px">${tabs.map(x=>`<button class="btn ${x[0]===ct[0]?'':'gray'}" style="padding:7px 12px;font-size:12px" onclick="dashTab='${x[0]}';render()">${x[1]}</button>`).join('')}</div>${ct[2]}</div>
  ${cRecent}</div>`;
@@ -1572,7 +1620,7 @@ function vRp(kind){
    diingat per tab lewat sessionStorage. D.rows = baris, tiap baris array teks; urutan sel = urutan kolom
    (hadir: sel 0 = nama, sel i+1 = kolom ke-i). D._s = potret isi saat terakhir disimpan/dibuka, untuk deteksi
    perubahan yang belum disimpan. ─── */
-const DKK='bos-dok',DOKS=y=>'bos4-dok-'+y,DOKJ=['hadir','honor','upah'],DOKT=/^(ttd|tanda tangan)$/i;
+const DKK='bos-dok',DOKS=(y,s=SRC)=>'bos4-dok-'+y+sfx(s),DOKJ=['hadir','honor','upah'],DOKT=/^(ttd|tanda tangan)$/i;
 const DOKN={hadir:'Daftar Hadir',honor:'Tanda Terima Honor',upah:'Daftar Upah'};
 const DOKC={honor:['Nama','Jabatan','Volume','Satuan','Honor sebelum pajak (Rp)','PPh 21 (%)'],upah:['Nama','Volume','Satuan','Harga satuan (Rp)']};
 const DOKM={honor:[4],upah:[3]};   /* kolom rupiah: tampil dengan titik ribuan */
@@ -2093,7 +2141,11 @@ function vSet(){
    </div>
    <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px"><button class="btn" onclick="saveSa()">💾 Simpan Saldo Awal</button><button class="btn teal" onclick="carry()">🔄 Ambil otomatis dari Des ${+yr-1}</button></div>
   </div></div>
-<div class="card" style="border-left:4px solid #CA8A04"><div class="ct">💰 Pagu Dana BOS</div>
+<div class="card" style="border-left:4px solid #0369a1"><div class="ct">🏷️ Sumber Dana</div>
+  <div style="font-size:11px;color:#6b7280;margin:-4px 0 8px">Tiap sumber dana (mis. BOS Reguler, BOS Kinerja, BOS Daerah) punya transaksi, saldo, pagu, dan rencana sendiri. Pilih sumber di pojok kanan atas.</div>
+  ${SRCS.map(s=>`<div class="row" style="padding:6px 10px;background:#f0f9ff;border-radius:8px;margin-bottom:5px"><div style="font-weight:600;font-size:13px;min-width:0">${esc(s.nama)}${s.id==='reg'?' <small style="color:#6b7280">(bawaan)</small>':''}</div><div style="flex-shrink:0"><button class="ib" title="Ganti nama" aria-label="Ganti nama" onclick="renSrc('${s.id}')">✏️</button>${s.id==='reg'?'':`<button class="ib" style="color:#dc2626" title="Hapus" aria-label="Hapus" onclick="rmSrc('${s.id}')">🗑️</button>`}</div></div>`).join('')}
+  <div class="g2" style="margin-top:9px"><div><label>Nama sumber dana baru</label><input id="src-nama" placeholder="Contoh: BOS Kinerja"></div><div style="display:flex;align-items:flex-end"><button class="btn blue" onclick="addSrc()">+ Tambah Sumber</button></div></div></div>
+ <div class="card" style="border-left:4px solid #CA8A04"><div class="ct">💰 Pagu ${esc(srcNama(SRC))}</div>
   <div class="g2"><div><label>Pagu Dana BOS (Rp) — khusus tahun ${yr}</label><input inputmode="numeric" value="${d.pagu?Number(d.pagu).toLocaleString('id-ID'):''}" oninput="cs('pagu',fmt(this,'tb-pagu'));rnSt()"><div class="tbx" id="tb-pagu" style="display:${d.pagu>0?'block':'none'}">✍️ ${terbilang(d.pagu)}</div></div></div>
 </div>
  <div class="card" style="border-left:4px solid #7C3AED"><div class="ct">🗓️ Rencana Anggaran per Bulan</div>
@@ -2121,7 +2173,7 @@ function vSet(){
    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn blue" onclick="addRek()">${e.id?'💾 Simpan Perubahan':'+ Tambah'}</button>${e.id?'<button class="btn gray" onclick="cancelRek()">Batal</button>':''}</div></div>`})()}
  </div>
  <div style="display:flex;gap:8px;margin-bottom:11px"><button class="btn" style="flex:1" onclick="saveCfg()">💾 Simpan Semua Pengaturan</button>${cfgD?'<button class="btn gray" onclick="cancelCfg()">Batal</button>':''}</div>`:''}
- ${setT==='bahaya'?`<div style="padding:13px;background:#fef2f2;border-radius:10px;border:1px solid #fecaca"><b style="color:#dc2626">⚠️ Zona Berbahaya</b><br><button class="btn red" style="margin-top:7px;font-size:12px" onclick="wipe()">🗑️ Hapus Data Tahun ${yr}</button></div>`:''}`;
+ ${setT==='bahaya'?`<div style="padding:13px;background:#fef2f2;border-radius:10px;border:1px solid #fecaca"><b style="color:#dc2626">⚠️ Zona Berbahaya</b><br><button class="btn red" style="margin-top:7px;font-size:12px" onclick="wipe()">🗑️ Hapus Data ${esc(srcNama(SRC))} Tahun ${yr}</button></div>`:''}`;
 }
 
 /* ═════════ RENDER ═════════ */
@@ -2193,7 +2245,7 @@ function sidebar(){
 function pgHead(){
  const h=new Date().getHours(),s=h<11?'pagi':h<15?'siang':h<18?'sore':'malam',c=TABS.find(t=>t[0]===tab)||TABS[0];
  const nm=((cfg.bendahara||'').replace(/^(Drs?|Hj?|H)\.\s*/,'').split(/[ ,]/)[0])||'Bendahara';
- const [t,p]=tab==='dashboard'?[`Selamat ${s}, ${esc(nm)} 👋`,'Ringkasan dana BOS tahun anggaran '+esc(yr)]:[c[1],`${c[2]} · ${esc(cfg.namaSekolah)}`];
+ const [t,p]=tab==='dashboard'?[`Selamat ${s}, ${esc(nm)} 👋`,'Ringkasan '+esc(srcNama(SRC))+' tahun anggaran '+esc(yr)]:[c[1],`${c[2]} · ${esc(cfg.namaSekolah)}`];
  return `<div class="pgh"><div><h1>${t}</h1><p>${p}</p></div></div>`;
 }
 /* kotak jam di header (pojok kiri atas) */
@@ -2215,17 +2267,17 @@ setInterval(tickClock,1000);
 function render(){
  const sbS=document.querySelector('.sbn')?.scrollTop||0; /* innerHTML ganti sidebar: simpan posisi scroll menu */
  R=run(tx);const T=tot();
- try{sessionStorage.setItem(VK,JSON.stringify({tab,yr,setT}))}catch(e){}
+ try{sessionStorage.setItem(VK,JSON.stringify({tab,yr,setT,src:SRC}))}catch(e){}
  const views={dashboard:vDash,input:vInput,rkn:vRkn,riwayat:vRiw,bku:vBKU,bkupj:vPj,rekap:vRk,a2:()=>vList('a2'),a2t:()=>vList('a2t'),sp:()=>vList('sp'),sppd:vSppd,rapat:vRapat,dok:vDok,lamp:vLamp,impor:vImpor,log:vLog,set:vSet};
  $('app').innerHTML=`<div class="shell${sbMini?' mini':''}">${sidebar()}<div class="scrim" onclick="document.querySelector('.shell').classList.remove('open')"></div><div class="mainc"><div class="top">
   <div class="hdr"><button class="mbtn" aria-label="Buka menu" onclick="sbTgl()">${ico('menu')}</button>
    <div style="flex:1;min-width:0">${clkBox()}</div>
    <button class="rfb" title="Muat ulang data" aria-label="Muat ulang data" onclick="refresh(this)">${ico('refresh')}</button>
-   <div class="yr"><span>TA</span><select onchange="switchYr(this.value)">${yearList().map(y=>`<option value="${y}"${String(y)===yr?' selected':''}>${y}</option>`).join('')}</select></div>
+   <div class="yr"><span>Sumber</span><select onchange="switchSrc(this.value)">${SRCS.map(s=>`<option value="${s.id}"${s.id===SRC?' selected':''}>${esc(s.nama)}</option>`).join('')}</select></div><div class="yr"><span>TA</span><select onchange="switchYr(this.value)">${yearList().map(y=>`<option value="${y}"${String(y)===yr?' selected':''}>${y}</option>`).join('')}</select></div>
    <div style="text-align:right;font-size:10px;line-height:1.4"><div>Bank <b>${rp(T.bank)}</b></div><div>Tunai <b>${rp(T.tunai)}</b></div></div></div>
   </div>
  <main>${pgHead()}${views[tab]()}</main></div></div>
- ${wipeAsk?`<div class="modal"><div><div style="font-size:22px;text-align:center">⚠️</div><div style="font-weight:700;text-align:center;margin:6px 0">Hapus SEMUA data ${yr}?</div><div style="font-size:12px;color:#6b7280;text-align:center;margin-bottom:10px">${tx.length} transaksi tahun ${yr} akan dihapus dan tidak bisa dibatalkan. Masukkan password akun untuk melanjutkan.</div>
+ ${wipeAsk?`<div class="modal"><div><div style="font-size:22px;text-align:center">⚠️</div><div style="font-weight:700;text-align:center;margin:6px 0">Hapus SEMUA data ${esc(srcNama(SRC))} ${yr}?</div><div style="font-size:12px;color:#6b7280;text-align:center;margin-bottom:10px">${tx.length} transaksi tahun ${yr} akan dihapus dan tidak bisa dibatalkan. Masukkan password akun untuk melanjutkan.</div>
  ${pwBox('id="wp-pw" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key===\'Enter\')doWipe()"')}
  ${wipeErr?`<div style="color:#dc2626;font-size:12px;font-weight:600;margin-top:6px">${esc(wipeErr)}</div>`:''}
  <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gray" style="flex:1" onclick="wipeNo()">Batal</button><button class="btn red" style="flex:1" id="wp-ok" onclick="doWipe()">Hapus</button></div></div></div>`:''}
