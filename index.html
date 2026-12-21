@@ -896,7 +896,8 @@ function newForm(){clearDraft();F=initForm();autoNo()}
 /* Seluruh pengaturan disimpan per tahun (bos4-pr-<tahun>); cfg = pengaturan tahun aktif.
    Tahun tanpa catatan memakai bos4-cfg lama (tidak ditulis lagi). shortcut: pagu/rencana lama hanya terbawa ke tahun yang punya transaksi. */
 const perPick=()=>Object.fromEntries(PERSRC.map(k=>[k,cfg[k]]));
-const perOf=(y,s=SRC)=>{const p=ld(PSK(y,s))||(s==='reg'?ld(PRK(y)):null)||{};return Object.fromEntries(PERSRC.filter(k=>k in p).map(k=>[k,p[k]]))};
+const perOf=(y,s=SRC)=>{const p={...ld(PSK(y,s))||(s==='reg'?ld(PRK(y)):null)||{}};if(s==='reg'&&!(+p.pagu>0)){const o=ld(PRK(y));if(o&&+o.pagu>0)p.pagu=o.pagu} /* pagu Reguler kosong -> pakai pagu lama */
+ return Object.fromEntries(PERSRC.filter(k=>k in p).map(k=>[k,p[k]]))};
 const cfgOf=(y,s=SRC)=>{const x={...DEF_CFG,...(ld(CFGK)||{}),...ld(PRK(y))};PERSRC.forEach(k=>delete x[k]);return{pagu:0,rencana:[],noAwal:'',...x,...perOf(y,s)}};
 function loadYear(y){yr=y;tx=renumber(ld(TXK(y))||[]);sa=ld(SAK(y))||{bank:0,tunai:0};cfg=cfgOf(y);applyKomp()}
 /* muat ulang daftar sumber dana, lalu data sumber yang aktif; sumber yang sudah tidak ada kembali ke BOS Reguler */
@@ -1230,7 +1231,7 @@ function gabHtml(){
  return `<div class="card" style="border-left:4px solid #0f766e"><div class="ct">🧮 Gabungan Semua Sumber Dana ${yr}</div>
   <div class="stats" style="margin:0 0 12px">${sc('💰 Total Pagu',rp(T.pagu))}${sc('💰 Total Dana Masuk',rp(T.masuk))}${sc('💸 Total Dibelanjakan',rp(T.real),`${pct(T.real,T.pagu).toFixed(0)}% dari total pagu`)}${sc('💼 Total Kas',rp(T.kas))}</div>
   <div style="overflow-x:auto"><table style="min-width:560px;width:100%;border-collapse:collapse"><thead><tr><th style="${TH}text-align:left">Sumber Dana</th><th style="${TH}">Pagu</th><th style="${TH}">Dana Masuk</th><th style="${TH}">Dibelanjakan</th><th style="${TH}">Sisa Pagu</th><th style="${TH}text-align:left;min-width:130px">Terpakai</th></tr></thead><tbody>
-  ${rs.map(r=>`<tr><td style="${TD}"><span class="dot" style="background:${r.c}"></span><b>${esc(r.nama)}</b></td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.pagu)}</td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.masuk)}</td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.real)}</td><td style="${TD}text-align:right;white-space:nowrap">${rp(Math.max(0,r.pagu-r.real))}</td><td style="${TD}min-width:130px"><div class="bar"><i style="width:${pct(r.real,r.pagu)}%;background:${r.c}"></i></div><small>${pct(r.real,r.pagu).toFixed(0)}%</small></td></tr>`).join('')}
+  ${rs.map(r=>`<tr><td style="${TD}"><span class="dot" style="background:${r.c}"></span><b>${esc(r.nama)}</b></td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.pagu)}</td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.masuk)}</td><td style="${TD}text-align:right;white-space:nowrap">${rp(r.real)}</td><td style="${TD}text-align:right;white-space:nowrap">${r.pagu>0?rp(Math.max(0,r.pagu-r.real)):'—'}</td><td style="${TD}min-width:130px"><div class="bar"><i style="width:${pct(r.real,r.pagu)}%;background:${r.c}"></i></div><small>${r.pagu>0?pct(r.real,r.pagu).toFixed(0)+'%':'<span style="color:#b45309">⚠️ Pagu belum diisi</span>'}</small></td></tr>`).join('')}
   </tbody></table></div>
   <div style="font-size:11px;color:#6b7280;margin-top:8px">Angka tiap sumber dana untuk tahun ${yr}. Nama sumber bisa diganti di Pengaturan → Manajemen BOS.</div></div>`;
 }
