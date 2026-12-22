@@ -1236,9 +1236,9 @@ function gabHtml(){
   <div style="font-size:11px;color:#6b7280;margin-top:8px">Angka tiap sumber dana untuk tahun ${yr}. Nama sumber bisa diganti di Pengaturan → Manajemen BOS.</div></div>`;
 }
 /* ─── LAPORAN GABUNGAN: semua sumber dana untuk tahun aktif (dana masuk, belanja, komponen, saldo per bulan) ─── */
-function gabData(y){
+function gabData(y,ids=SRCS.map(s=>s.id)){
  const b=Array.from({length:13},()=>({i:0,o:0,k:{}}));let awal=0;
- SRCS.forEach(({id:s})=>{const a=ld(SAK(y,s))||{bank:0,tunai:0};awal+=(a.bank||0)+(a.tunai||0);
+ ids.forEach(s=>{const a=ld(SAK(y,s))||{bank:0,tunai:0};awal+=(a.bank||0)+(a.tunai||0);
   (ld(TXK(y,s))||[]).forEach(x=>{const m=getMonth(x.tanggal);if(!(m>=1&&m<=12))return;
    if(x.jenis==='debet')b[m].i+=x.jumlah;
    if(x.jenis==='kredit'){b[m].o+=x.jumlah;b[m].k[x.komponen]=(b[m].k[x.komponen]||0)+x.jumlah}})});
@@ -1253,7 +1253,7 @@ function gabTabel(D){
  </table>`;
 }
 function gabCetak(){
- const D=gabData(yr),names=SRCS.map(s=>esc(s.nama)).join(', ');
+ const ids=gabIds(),D=gabData(yr,ids),names=ids.map(i=>esc(srcNama(i))).join(' + ');
  const rows=D.map((r,i)=>`<tr><td>${MO[i+1]}</td><td style="text-align:right">${num(r.i)}</td><td style="text-align:right">${num(r.o)}</td><td style="text-align:right">${num(r.s)}</td></tr>`).join('');
  doPrint(`<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#000">${kopSp()}
   <div style="text-align:center;font-weight:700;margin:14px 0 4px;font-size:14px">LAPORAN GABUNGAN DANA BOS TAHUN ${yr}</div>
@@ -1263,15 +1263,27 @@ function gabCetak(){
   <div style="font-weight:700;margin:8px 0 4px">Belanja per Komponen per Bulan</div>
   <table style="width:100%;border-collapse:collapse" border="1" cellpadding="3">${gabTabel(D).replace(/<table[^>]*>/,'').replace('</table>','')}</table></div>`,'landscape');
 }
+/* pilihan sumber dana di Laporan Gabungan: gabSel null = semua; gabSep = tampil terpisah per sumber, bukan dijumlah */
+let gabSel=null,gabSep=false;
+const gabIds=()=>{const v=(gabSel||[]).filter(id=>SRCS.some(s=>s.id===id));return v.length?v:SRCS.map(s=>s.id)};
+function gabTog(id){const v=gabIds();gabSel=v.includes(id)?(v.length>1?v.filter(x=>x!==id):v):[...v,id];render()}
 function vGabungan(){
- const D=gabData(yr),T={i:D.reduce((a,r)=>a+r.i,0),o:D.reduce((a,r)=>a+r.o,0)},saldo=D[11].s;
+ const ids=gabIds(),sep=gabSep&&ids.length>1;
+ const chip=(on,oc,l,c)=>`<button type="button" aria-pressed="${on}" onclick="${oc}" style="border:2px solid ${c};border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;background:${on?c:'#fff'};color:${on?'#fff':c}">${on?'✓ ':''}${l}</button>`;
+ const pick=`<div class="card"><div class="ct">🏷️ Pilih Sumber Dana</div><div style="display:flex;flex-wrap:wrap;gap:8px">${SRCS.map((s,i)=>chip(ids.includes(s.id),`gabTog('${s.id}')`,esc(s.nama),PAL[i%PAL.length])).join('')}</div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${chip(!sep,'gabSep=false;render()','➕ Jumlahkan yang dipilih','#0f766e')}${chip(sep,'gabSep=true;render()','📊 Pisah per sumber','#0f766e')}</div>
+  <div style="font-size:11px;color:#64748b;margin-top:8px">Centang satu atau beberapa sumber. "Jumlahkan" = angka dijumlah jadi satu grafik; "Pisah" = satu set grafik untuk tiap sumber.</div></div>`;
+ return `<div class="row" style="margin-bottom:11px;flex-wrap:wrap;gap:8px"><div style="font-size:12px;color:#64748b">${ids.length} dari ${SRCS.length} sumber dana · tahun ${yr}</div>
+   <button class="btn" onclick="gabCetak()">🖨️ Cetak Laporan Gabungan</button></div>${pick}`
+ +(sep?ids.map((id,i)=>`<div class="ct" style="margin:16px 2px 8px;color:#0f766e">🏷️ ${esc(srcNama(id))}</div>`+gabBody(gabData(yr,[id]))).join(''):`<div class="ct" style="margin:4px 2px 8px;color:#0f766e">🏷️ ${ids.map(i=>esc(srcNama(i))).join(' + ')}</div>`+gabBody(gabData(yr,ids)));
+}
+function gabBody(D){
+ const T={i:D.reduce((a,r)=>a+r.i,0),o:D.reduce((a,r)=>a+r.o,0)},saldo=D[11].s;
  const mx=Math.max(1,...D.map(r=>Math.max(r.i,r.o))),h=v=>Math.round(v/mx*110)+'px';
  const mxS=Math.max(1,...D.map(r=>Math.abs(r.s))),hs=v=>Math.round(Math.abs(v)/mxS*110)+'px';
  const kk=KOMP.map((k,i)=>({...k,c:PAL[i%PAL.length],v:D.reduce((a,r)=>a+(r.k[k.kode]||0),0)})).filter(k=>k.v>0),kt=Math.max(1,...kk.map(k=>k.v));
  const sc=(l,v)=>`<div class="sc" style="background:#0f766e"><small>${l}</small><b>${v}</b></div>`;
- return `<div class="row" style="margin-bottom:11px;flex-wrap:wrap;gap:8px"><div style="font-size:12px;color:#64748b">Gabungan ${SRCS.length} sumber dana · tahun ${yr}</div>
-   <button class="btn" onclick="gabCetak()">🖨️ Cetak Laporan Gabungan</button></div>
- <div class="stats">${sc('💰 Total Dana Masuk',rp(T.i))}${sc('💸 Total Belanja',rp(T.o))}${sc('💼 Saldo Kas Akhir Tahun',rp(saldo))}</div>
+ return `<div class="stats">${sc('💰 Total Dana Masuk',rp(T.i))}${sc('💸 Total Belanja',rp(T.o))}${sc('💼 Saldo Kas Akhir Tahun',rp(saldo))}</div>
  <div class="card"><div class="ct">📈 Dana Masuk vs Belanja per Bulan ${yr}</div>
   <div class="wrap"><div style="min-width:560px"><div class="mchart">${D.map((r,i)=>`<div class="mc" data-tip="${MO[i+1]} ${yr}|Dana masuk ${rp(r.i)}|Belanja ${rp(r.o)}"><div class="mb"><i style="height:${h(r.i)};background:#0369a1;--i:${i+1}"></i><i style="height:${h(r.o)};background:#f59e0b;--i:${i+1}"></i></div><span>${MO[i+1].slice(0,3)}</span></div>`).join('')}</div></div></div>
   <div style="display:flex;gap:14px;font-size:11px;color:#64748b;margin-top:8px"><span><span class="dot" style="background:#0369a1"></span>Dana masuk</span><span><span class="dot" style="background:#f59e0b"></span>Belanja</span></div></div>
