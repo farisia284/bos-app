@@ -662,7 +662,9 @@ const fK=k=>KOMP.find(x=>x.kode===k);
 /* komponen bawaan tiap rekening (bisa diubah di Pengaturan > Manajemen BOS > Daftar Rekening) */
 const REKKOMP={"ATK":"2","BAHAN KOMPUTER":"2","KERTAS DAN COVER":"2","CETAK PENGGANDAAN FC":"3","CETAK MMT":"3","OBAT OBATAN":"9","LISTRIK":"4","INTERNET":"4","KONSUMSI RAPAT":"7","PELAYANAN FASILITAS":"7","SEWA KENDARAAN":"7","PERJADIN":"6","PRINTER":"8","LAPTOP":"8","ALAT KELISTRIKAN":"5","HONOR TKA":"1","MATERAI":"2","OLAHRAGA":"7","ALAT KEBERSIHAN":"7","PENDAFTARAN LOMBA":"7","LANGGANAN MAJALAH":"7","MODAL BUKU":"8","WORKSHOP KEPALA SEKOLAH":"7"};
 const rekKomp=x=>x.komp||REKKOMP[x.nama]||'';
-const PAJAK=[{kode:"pph21",label:"PPh 21",persen:5},{kode:"pph23",label:"PPh 23",persen:4},{kode:"ppn",label:"PPN",persen:12}];
+const PAJAK=[{kode:"pph21",label:"PPh 21",persen:5},{kode:"pph23",label:"PPh 23",persen:4},{kode:"ppn",label:"PPN",persen:11,ket:"11% dari harga, sudah termasuk PPN"}];
+/* PPN seperti ARKAS: jumlah belanja sudah termasuk PPN, PPN = jumlah x 11/111 (tarif 12% x DPP nilai lain 11/12). PPh tetap persen x jumlah. */
+const hitP=(j,pi)=>pi.kode==='ppn'?Math.round(j*pi.persen/(100+pi.persen)):Math.round(j*pi.persen/100);
 const fP=k=>PAJAK.find(x=>x.kode===k);
 const JL={pph21:'Pph 21',pph23:'Pph 23',ppn:'PPn'};
 
@@ -1046,7 +1048,7 @@ function fmt(el,tid){
 }
 function onJml(el){const n=fmt(el,'f-terb');F.jumlah=n?String(n):'';if(n&&lastSv)bnTutup();upd()}
 function upd(){
- const j=cleanNum(F.jumlah),pi=fP(F.pajakKode),pj=F.jenis==='kredit'&&F.pajakOn&&pi?Math.round(j*pi.persen/100):0;
+ const j=cleanNum(F.jumlah),pi=fP(F.pajakKode),pj=F.jenis==='kredit'&&F.pajakOn&&pi?hitP(j,pi):0;
  if($('f-pj'))$('f-pj').textContent=rp(pj);
  if($('f-net'))$('f-net').textContent='Net: '+rp(j-pj);
  if($('dk-blk'))$('dk-blk').innerHTML=dkBody(F);
@@ -1063,7 +1065,7 @@ function doSubmit(again){
   if(sd<f.tanggal){toast('⚠️ Tanggal stor pajak tidak boleh sebelum tanggal terima (lunas bayar)');return}
   if(sd.slice(0,4)!==yr){toast('⚠️ Tanggal stor pajak harus di tahun '+yr);return}
  }
- const pajak=k&&f.pajakOn&&pi?{kode:pi.kode,persen:pi.persen,jumlah:Math.round(j*pi.persen/100),tglStor:sd,ntpn:f.ntpn.trim()}:null;
+ const pajak=k&&f.pajakOn&&pi?{kode:pi.kode,persen:pi.persen,jumlah:hitP(j,pi),tglStor:sd,ntpn:f.ntpn.trim()}:null;
  const e={tanggal:f.tanggal,tglTrx:k?(f.tglTrx||f.tanggal):'',noBukti:f.noBukti,kode:k?f.kode.trim():'',uraian:f.uraian.trim(),komponen:k?f.komponen:'0',jenis:f.jenis,jumlah:j,ket:f.ket,guruId:k?f.guruId:'',tukang:k&&!!f.tukang,pajak,rapat:k&&f.rapatOn?{...f.rp}:null,sppd:k&&f.sppdOn&&f.sp.length?f.sp.map(x=>({...x})):null,rek:k?f.rek:''};
  /* dibuat = waktu pertama kali disimpan; otomatis, tidak bisa diubah, dipertahankan saat edit */
  const nid=f.tid||uid();
@@ -1474,7 +1476,7 @@ function vRiw(){
 /* Ringkasan di bawah Jumlah: nilai bersih, saldo tunai setelah belanja, dan peringatan sebelum Simpan */
 function sumHtml(){
  const f=F,j=cleanNum(f.jumlah);if(f.jenis!=='kredit'||!j)return '';
- const pi=fP(f.pajakKode),pj=f.pajakOn&&pi?Math.round(j*pi.persen/100):0,cur=editId?tx.find(x=>x.id===editId):null;
+ const pi=fP(f.pajakKode),pj=f.pajakOn&&pi?hitP(j,pi):0,cur=editId?tx.find(x=>x.id===editId):null;
  const tmp={id:editId||'~',jenis:'kredit',tanggal:f.tanggal,jumlah:j,uraian:f.uraian||'belanja ini',pajak:pj?{kode:pi.kode,jumlah:pj,tglStor:f.tglStor||f.tanggal}:null};
  const e=run([...(editId?tx.filter(t=>t.id!==editId):tx),tmp]).err,after=tot().tunai+(cur&&cur.jenis==='kredit'?cur.jumlah:0)-j;
  return `Dibayar bersih${pj?' setelah pajak':''}: <b>${rp(j-pj)}</b> · Saldo tunai setelah belanja ini: <b style="color:${after<0?'#dc2626':'#166534'}">${rp(after)}</b>${e&&e.t===tmp?`<div style="color:#dc2626;font-weight:700;margin-top:4px">⚠️ ${esc(errMsg(e))}</div>`:''}`;
@@ -1482,7 +1484,7 @@ function sumHtml(){
 function vInput(){
  spSync();
  const f=F,T=tot(),k=f.jenis==='kredit',cur=editId?tx.find(x=>x.id===editId):null;
- const j=cleanNum(f.jumlah),pi=fP(f.pajakKode),pj=k&&f.pajakOn&&pi?Math.round(j*pi.persen/100):0;
+ const j=cleanNum(f.jumlah),pi=fP(f.pajakKode),pj=k&&f.pajakOn&&pi?hitP(j,pi):0;
  const jt=[['debet','💰 Dana Masuk','#16a34a'],['tarik','🏧 Tarik Dana','#0369a1'],['kredit','💸 Belanja (BKU)','#dc2626']];
  const note=f.jenis==='debet'?'Dana masuk otomatis <b>menambah saldo bank</b>.'
   :f.jenis==='tarik'?`Saldo bank <b>berkurang</b> sebesar jumlah tarik, saldo tunai <b>bertambah</b>. Saldo bank: <b>${rp(T.bank)}</b> | Saldo tunai: <b>${rp(T.tunai)}</b>`
@@ -1509,7 +1511,7 @@ function vInput(){
   <div class="card"><div class="ct">🧾 Pajak &amp; Pelaksana</div>
    <div style="padding:11px;background:#fefce8;border-radius:10px;border:1px solid #fde68a">
     <div style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pjcb"${f.pajakOn?' checked':''} onchange="F.pajakOn=this.checked;render()"><label for="pjcb" style="margin:0;font-size:13px;color:#CA8A04;cursor:pointer">🧾 Ada Pajak?</label></div>
-    ${f.pajakOn?`<div class="g2" style="margin-top:7px"><div><label>Jenis Pajak</label><select onchange="F.pajakKode=this.value;upd()">${PAJAK.map(p=>`<option value="${p.kode}"${f.pajakKode===p.kode?' selected':''}>${p.label} (${p.persen}%)</option>`).join('')}</select></div>
+    ${f.pajakOn?`<div class="g2" style="margin-top:7px"><div><label>Jenis Pajak</label><select onchange="F.pajakKode=this.value;upd()">${PAJAK.map(p=>`<option value="${p.kode}"${f.pajakKode===p.kode?' selected':''}>${p.label} (${p.ket||p.persen+'%'})</option>`).join('')}</select></div>
     <div><label>Jumlah Pajak</label><div style="padding:9px 10px;background:#f9fafb;border-radius:8px;color:#dc2626;font-weight:700" id="f-pj">${rp(pj)}</div><div style="font-size:11px;color:#6b7280;margin-top:2px" id="f-net">Net: ${rp(j-pj)}</div></div></div>
     <label>🔢 NTPN</label><input value="${esc(f.ntpn)}" oninput="fset('ntpn',this.value)" placeholder="Nomor NTPN (bisa diisi nanti lewat Edit)">
     <div class="g2"><div><label>📅 Tanggal Terima Pajak</label>${dIn(f.tanggal,'',' id="f-trm" disabled')}</div>
@@ -1741,7 +1743,7 @@ function vList(kind){
    <div><div style="font-weight:700;font-size:13px">${i+1}. ${esc(t.uraian)}${sp&&t.tukang?' <span class="bd" style="background:#fef3c7;color:#92400e">🔨 tukang</span>':''}</div>
    <div style="font-size:11px;color:#6b7280;margin-top:2px">Lunas ${tgl(t.tanggal)} · Transaksi ${tgl(t.tglTrx||t.tanggal)} · ${esc(t.noBukti)} ${k?`<span class="bd" style="background:${k.color}22;color:${k.color}">${k.nama}</span>`:''}</div>
    ${g?`<div style="font-size:11px;margin-top:2px">👤 ${esc(g.nama)}${g.nip?` (${esc(g.nip)})`:''}</div>`:''}
-   ${p?`<div style="font-size:11px;color:#b45309;margin-top:2px">🧾 ${p.label} ${t.pajak.persen}% = ${rp(t.pajak.jumlah)}</div>`:''}</div>
+   ${p?`<div style="font-size:11px;color:#b45309;margin-top:2px">🧾 ${p.label} ${t.pajak.persen}%${t.pajak.kode==='ppn'&&t.pajak.persen===11?' dari harga':''} = ${rp(t.pajak.jumlah)}</div>`:''}</div>
    <div style="text-align:right;flex-shrink:0"><div style="font-weight:800;color:#dc2626;font-size:15px">${rp(t.jumlah)}</div>
    <button class="btn ${sp?'blue':'gold'}" style="margin-top:7px;padding:7px 14px;font-size:12px" onclick="${sp?'printSP':'printA2'}('${t.id}')">🖨️ Cetak ${sp?'SP':'A2'}</button></div></div></div>`}).join('')
  :`<div class="card">${empty(tk?'a2t':sp?'sp':'a2',tk?'Belum ada pembayaran tukang':'Belum ada belanja untuk dicetak',tk?'Centang <b>Pembayaran tukang</b> saat mencatat belanja, lalu cetak formulirnya dari sini.':'Formulir dan surat dibuat otomatis dari belanja yang Anda catat.',[['➕ Catat belanja',"go('input')"]])}</div>`}`;
