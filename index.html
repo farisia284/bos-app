@@ -13,51 +13,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style id="pg">@page{margin:1cm;size:A4 portrait}
-/* Laporan Gabungan: lembut, ikut tema terang/gelap lewat variabel --gb-*, hanya di dalam .gab */
-.gab{--gb-card:#fff;--gb-ink:#0f172a;--gb-mut:#64748b;--gb-line:#e2e8f0;--gb-line2:#cbd5e1;--gb-acc:#0f766e;--gb-sel:#f0fdfa;--gb-hover:#0f766e14;--gb-hero:#ecfdf5}
-html[data-theme=dark] .gab{--gb-card:#12211c;--gb-ink:#e6f2ec;--gb-mut:#9db3a9;--gb-line:#24403a;--gb-line2:#34574d;--gb-acc:#34d399;--gb-sel:#10312a;--gb-hover:#ffffff12;--gb-hero:#14392f}
-.gab .card{border-radius:16px;border:1px solid var(--gb-line);box-shadow:0 1px 2px #0f172a0a,0 10px 24px -14px #0f172a30;padding:18px}
-.gab .ct{font-size:14px;font-weight:700;color:var(--gb-ink);margin-bottom:12px;letter-spacing:.1px}
-.gab .ct::before{display:none}
-.gab .bar,.gab .bar i{height:8px;background-image:none!important}
-.gab .bar{background:var(--gb-line)}
-.gab .bar i{background:var(--gb-acc);transition:width .5s}
-.gab .gh{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.gab .gsrc{font-size:13px;color:var(--gb-mut);margin:16px 2px 8px}.gab .gsrc b{color:var(--gb-ink);font-size:15px}
-.gab .gc{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border:1px solid var(--gb-line2);border-radius:12px;font-size:13px;cursor:pointer;background:var(--gb-card);color:var(--gb-ink);transition:background .2s,border-color .2s,box-shadow .2s}
-.gab .gc:hover{border-color:var(--gb-acc)}
-.gab .gc:has(input:checked){border-color:var(--gb-acc);background:var(--gb-sel);box-shadow:0 0 0 3px var(--gb-hover)}
-.gab .gc input{width:18px;height:18px;accent-color:var(--gb-acc)}
-.gab .gseg{display:inline-flex;padding:4px;gap:4px;border:1px solid var(--gb-line);border-radius:12px;background:var(--gb-hover);margin-top:14px}
-.gab .gseg button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:transparent;font-size:13px;color:var(--gb-mut);cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
-.gab .gseg button[aria-pressed=true]{background:var(--gb-card);color:var(--gb-ink);font-weight:600;box-shadow:0 1px 3px #0f172a26}
-.gab .gk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--gb-line);border:1px solid var(--gb-line);border-radius:16px;overflow:hidden;margin-bottom:11px;box-shadow:0 1px 2px #0f172a0a,0 10px 24px -14px #0f172a30}
-.gab .gk>div{background:var(--gb-card);padding:16px 20px}
-.gab .gk>div:first-child{background:linear-gradient(135deg,var(--gb-hero),var(--gb-card) 85%)}
-.gab .gk small{display:block;font-size:12px;color:var(--gb-mut);margin-bottom:4px}
-.gab .gk b{font-size:18px;color:var(--gb-ink);font-variant-numeric:tabular-nums}
-.gab .gk>div:first-child b{font-size:25px;color:var(--gb-acc)}
-.gab>.row>.btn{background:var(--gb-card)!important;background-image:none!important;color:var(--gb-acc);border:1px solid var(--gb-line2);box-shadow:none!important;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;transition:border-color .2s,background .2s}
-.gab>.row>.btn:hover{border-color:var(--gb-acc);background:var(--gb-sel)!important}
-.gab table{font-variant-numeric:tabular-nums}
-.gab table th{font-weight:600;color:var(--gb-mut);font-size:11px;padding:7px 8px;border-bottom:1px solid var(--gb-line2);white-space:nowrap}
-.gab table td{padding:8px;border-bottom:1px solid var(--gb-line);white-space:nowrap;color:var(--gb-ink)}
-.gab table tr:hover td{background:var(--gb-hover)}
-.gab table td:first-child,.gab table th:first-child{position:sticky;left:0;background:var(--gb-card);white-space:normal;min-width:130px}
-.gab table .z{color:var(--gb-line2)}
-.gab table td+td,.gab table th+th{min-width:66px}
-.gab table .tt td{border-top:1px solid var(--gb-line2);border-bottom:0}
-.gab svg .gl{stroke:var(--gb-line)}.gab svg .ax{fill:var(--gb-mut)}.gab svg .vl{fill:var(--gb-ink);opacity:.75}
-.gab svg .gbh{fill:transparent;transition:fill .15s}.gab svg .gbh:hover{fill:var(--gb-hover)}
-@keyframes gbup{from{opacity:0;transform:translateY(6px)}}
-@keyframes gbgrow{from{transform:scaleY(0)}}
-@keyframes gbdraw{from{stroke-dashoffset:1}}
-@keyframes gbfade{from{opacity:0}}
-.gab .card:not(.gp),.gab .gk{animation:gbup .35s ease-out both}
-.gab .gbb{transform-box:fill-box;transform-origin:bottom;animation:gbgrow .6s cubic-bezier(.2,.8,.2,1) both}
-.gab .gbl{stroke-dasharray:1;animation:gbdraw 1s ease-out both}
-.gab .gba{animation:gbfade .9s ease-out both}
-@media(prefers-reduced-motion:reduce){.gab *{animation:none!important;transition:none!important}}
 </style>
 <style>
 *{box-sizing:border-box}
@@ -521,6 +476,51 @@ html[data-theme=dark] .bd{filter:brightness(1.7) saturate(1.15)}
 html[data-theme=dark] label.btn{color:#fff}html[data-theme=dark] label.btn.gray{color:#cfe3da}
 html[data-theme=dark] .a2,html[data-theme=dark] .rp,html[data-theme=dark] .bk{background:#fff;color:#111;border-radius:6px}
 }
+/* Laporan Gabungan: lembut, ikut tema terang/gelap lewat variabel --gb-*, hanya di dalam .gab */
+.gab{--gb-card:#fff;--gb-ink:#0f172a;--gb-mut:#64748b;--gb-line:#e2e8f0;--gb-line2:#cbd5e1;--gb-acc:#0f766e;--gb-sel:#f0fdfa;--gb-hover:#0f766e14;--gb-hero:#ecfdf5}
+html[data-theme=dark] .gab{--gb-card:#12211c;--gb-ink:#e6f2ec;--gb-mut:#9db3a9;--gb-line:#24403a;--gb-line2:#34574d;--gb-acc:#34d399;--gb-sel:#10312a;--gb-hover:#ffffff12;--gb-hero:#14392f}
+.gab .card{border-radius:16px;border:1px solid var(--gb-line);box-shadow:0 1px 2px #0f172a0a,0 10px 24px -14px #0f172a30;padding:18px}
+.gab .ct{font-size:14px;font-weight:700;color:var(--gb-ink);margin-bottom:12px;letter-spacing:.1px}
+.gab .ct::before{display:none}
+.gab .bar,.gab .bar i{height:8px;background-image:none!important}
+.gab .bar{background:var(--gb-line)}
+.gab .bar i{background:var(--gb-acc);transition:width .5s}
+.gab .gh{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.gab .gsrc{font-size:13px;color:var(--gb-mut);margin:16px 2px 8px}.gab .gsrc b{color:var(--gb-ink);font-size:15px}
+.gab .gc{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border:1px solid var(--gb-line2);border-radius:12px;font-size:13px;cursor:pointer;background:var(--gb-card);color:var(--gb-ink);transition:background .2s,border-color .2s,box-shadow .2s}
+.gab .gc:hover{border-color:var(--gb-acc)}
+.gab .gc:has(input:checked){border-color:var(--gb-acc);background:var(--gb-sel);box-shadow:0 0 0 3px var(--gb-hover)}
+.gab .gc input{width:18px;height:18px;accent-color:var(--gb-acc)}
+.gab .gseg{display:inline-flex;padding:4px;gap:4px;border:1px solid var(--gb-line);border-radius:12px;background:var(--gb-hover);margin-top:14px}
+.gab .gseg button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:transparent;font-size:13px;color:var(--gb-mut);cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
+.gab .gseg button[aria-pressed=true]{background:var(--gb-card);color:var(--gb-ink);font-weight:600;box-shadow:0 1px 3px #0f172a26}
+.gab .gk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--gb-line);border:1px solid var(--gb-line);border-radius:16px;overflow:hidden;margin-bottom:11px;box-shadow:0 1px 2px #0f172a0a,0 10px 24px -14px #0f172a30}
+.gab .gk>div{background:var(--gb-card);padding:16px 20px}
+.gab .gk>div:first-child{background:linear-gradient(135deg,var(--gb-hero),var(--gb-card) 85%)}
+.gab .gk small{display:block;font-size:12px;color:var(--gb-mut);margin-bottom:4px}
+.gab .gk b{font-size:18px;color:var(--gb-ink);font-variant-numeric:tabular-nums}
+.gab .gk>div:first-child b{font-size:25px;color:var(--gb-acc)}
+.gab>.row>.btn{background:var(--gb-card)!important;background-image:none!important;color:var(--gb-acc);border:1px solid var(--gb-line2);box-shadow:none!important;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;transition:border-color .2s,background .2s}
+.gab>.row>.btn:hover{border-color:var(--gb-acc);background:var(--gb-sel)!important}
+.gab table{font-variant-numeric:tabular-nums}
+.gab table th{font-weight:600;color:var(--gb-mut);font-size:11px;padding:7px 8px;border-bottom:1px solid var(--gb-line2);white-space:nowrap}
+.gab table td{padding:8px;border-bottom:1px solid var(--gb-line);white-space:nowrap;color:var(--gb-ink)}
+.gab table tr:hover td{background:var(--gb-hover)}
+.gab table td:first-child,.gab table th:first-child{position:sticky;left:0;background:var(--gb-card);white-space:normal;min-width:130px}
+.gab table .z{color:var(--gb-line2)}
+.gab table td+td,.gab table th+th{min-width:66px}
+.gab table .tt td{border-top:1px solid var(--gb-line2);border-bottom:0}
+.gab svg .gl{stroke:var(--gb-line)}.gab svg .ax{fill:var(--gb-mut)}.gab svg .vl{fill:var(--gb-ink);opacity:.75}
+.gab svg .gbh{fill:transparent;transition:fill .15s}.gab svg .gbh:hover{fill:var(--gb-hover)}
+@keyframes gbup{from{opacity:0;transform:translateY(6px)}}
+@keyframes gbgrow{from{transform:scaleY(0)}}
+@keyframes gbdraw{from{stroke-dashoffset:1}}
+@keyframes gbfade{from{opacity:0}}
+.gab .card:not(.gp),.gab .gk{animation:gbup .35s ease-out both}
+.gab .gbb{transform-box:fill-box;transform-origin:bottom;animation:gbgrow .6s cubic-bezier(.2,.8,.2,1) both}
+.gab .gbl{stroke-dasharray:1;animation:gbdraw 1s ease-out both}
+.gab .gba{animation:gbfade .9s ease-out both}
+@media(prefers-reduced-motion:reduce){.gab *{animation:none!important;transition:none!important}}
 </style>
 <style id="emerald-luxury">
 /* ===== EMERALD LUXURY — hanya halaman login (.login.lgx); dashboard & cetak tidak tersentuh ===== */
@@ -1304,12 +1304,14 @@ function gabTabel(D){
 }
 function gabCetak(){
  const ids=gabIds(),D=gabData(yr,ids),names=ids.map(i=>esc(srcNama(i))).join(' + ');
- const rows=D.map((r,i)=>`<tr><td>${MO[i+1]}</td><td style="text-align:right">${num(r.i)}</td><td style="text-align:right">${num(r.o)}</td><td style="text-align:right">${num(r.s)}</td></tr>`).join('');
+ const aw=ids.reduce((o,id)=>{const x=ld(SAK(yr,id))||{};return{b:o.b+(x.bank||0),t:o.t+(x.tunai||0)}},{b:0,t:0});
+ const ra=(l,v)=>`<tr><td><i>${l}</i></td><td style="text-align:right">${num(v)}</td><td></td><td></td></tr>`;
+ const rows=ra('Sisa saldo tahun '+(+yr-1)+' · Bank',aw.b)+ra('Sisa saldo tahun '+(+yr-1)+' · Tunai',aw.t)+D.map((r,i)=>`<tr><td>${MO[i+1]}</td><td style="text-align:right">${num(r.i)}</td><td style="text-align:right">${num(r.o)}</td><td style="text-align:right">${num(r.s)}</td></tr>`).join('');
  doPrint(`<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#000">${kopSp()}
   <div style="text-align:center;font-weight:700;margin:14px 0 4px;font-size:14px">LAPORAN GABUNGAN DANA BOS TAHUN ${yr}</div>
   <div style="text-align:center;margin-bottom:12px">Sumber dana: ${names}</div>
   <table style="width:60%;margin:0 auto 16px;border-collapse:collapse" border="1" cellpadding="4"><tr><th>Bulan</th><th>Dana Masuk</th><th>Belanja</th><th>Saldo Kas Akhir Bulan</th></tr>${rows}
-  <tr><td><b>Jumlah</b></td><td style="text-align:right"><b>${num(D.reduce((a,r)=>a+r.i,0))}</b></td><td style="text-align:right"><b>${num(D.reduce((a,r)=>a+r.o,0))}</b></td><td></td></tr></table>
+  <tr><td><b>Jumlah</b></td><td style="text-align:right"><b>${num(D.reduce((a,r)=>a+r.i,0)+aw.b+aw.t)}</b></td><td style="text-align:right"><b>${num(D.reduce((a,r)=>a+r.o,0))}</b></td><td></td></tr></table>
   <div style="font-weight:700;margin:8px 0 4px">Belanja per Komponen per Bulan</div>
   <table style="width:100%;border-collapse:collapse" border="1" cellpadding="3">${gabTabel(D).replace(/<table[^>]*>/,'').replace('</table>','')}</table></div>`,'landscape');
 }
