@@ -693,10 +693,10 @@ const devName=()=>{const u=navigator.userAgent;return /Mobi/.test(u)?'HP':/iPad|
 function addLog(a,r){
  sv(LOGK,[...(ld(LOGK)||[]),{w:new Date().toISOString(),a,r:String(r).slice(0,300),e:user?user.email:'',dv:devName()}].slice(-LOGMAX));
 }
-const LBL={tanggal:'Tgl lunas bayar',tglTrx:'Tgl transaksi',kode:'Kode',uraian:'Uraian',komponen:'Komponen',jenis:'Jenis',jumlah:'Jumlah',ket:'Keterangan',guruId:'Guru',tukang:'Tukang','pajak.kode':'Pajak','pajak.persen':'Persen pajak','pajak.jumlah':'Jumlah pajak','pajak.tglStor':'Tgl stor pajak','pajak.ntpn':'NTPN'};
+const LBL={tanggal:'Tgl lunas bayar',tglTrx:'Tgl transaksi',kode:'Kode',uraian:'Uraian',komponen:'Komponen',jenis:'Jenis',jumlah:'Jumlah',ket:'Keterangan',guruId:'Guru',tukang:'Tukang',bayar:'Cara bayar','pajak.kode':'Pajak','pajak.persen':'Persen pajak','pajak.jumlah':'Jumlah pajak','pajak.tglStor':'Tgl stor pajak','pajak.ntpn':'NTPN'};
 const LOGJ={debet:'Dana masuk',tarik:'Tarik dana',kredit:'Belanja'};
 const flat=(o,p='',r={})=>{for(const k in o||{}){const v=o[k];v&&typeof v==='object'?flat(v,p+k+'.',r):r[p+k]=v}return r};
-const logV=(k,v)=>v==null||v===''?'-':/jumlah$/.test(k)?rp(v):String(v).slice(0,40);
+const logV=(k,v)=>k==='bayar'?v||'tunai':v==null||v===''?'-':/jumlah$/.test(k)?rp(v):String(v).slice(0,40);
 /* nomor bukti dihitung ulang otomatis, jadi bukan perubahan oleh pengguna */
 function diffTx(o,n){const a=flat(o),b=flat(n);return[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!['noBukti','dibuat','id'].includes(k)&&a[k]!==b[k]).map(k=>`${LBL[k]||k}: ${logV(k,a[k])} → ${logV(k,b[k])}`).join('; ')}
 function logTx(old,nw){
@@ -911,7 +911,7 @@ function lastGuru(){try{const g=localStorage.getItem(GK);return cfg&&(cfg.guruLi
 function saveDraft(){if(F&&!editId)try{sessionStorage.setItem(DK,JSON.stringify(F))}catch(e){}}
 function clearDraft(){try{sessionStorage.removeItem(DK)}catch(e){}}
 document.addEventListener('input',saveDraft);document.addEventListener('change',saveDraft);
-function initForm(){return{tid:uid(),tanggal:today(),tglTrx:today(),tglStor:today(),ntpn:'',noBukti:'',kode:'',uraian:'',komponen:'2',jenis:'kredit',jumlah:'',ket:'',guruId:lastGuru(),tukang:false,pajakOn:false,pajakKode:'pph23',rapatOn:false,rp:newRp(),sppdOn:false,sp:[],rek:''};}
+function initForm(){return{tid:uid(),tanggal:today(),tglTrx:today(),tglStor:today(),ntpn:'',noBukti:'',kode:'',uraian:'',komponen:'2',jenis:'kredit',bayar:'tunai',jumlah:'',ket:'',guruId:lastGuru(),tukang:false,pajakOn:false,pajakKode:'pph23',rapatOn:false,rp:newRp(),sppdOn:false,sp:[],rek:''};}
 /* No bukti belanja otomatis: 8/XI/2026. Urut per bulan menurut tanggal lunas bayar; tanggal sama -> yang lebih dulu diinput.
    Ganti bulan mulai lagi dari 1; tahun = tahun aktif. Dihitung ulang tiap simpan/hapus/muat, jadi selalu rapat dan berurutan. */
 /* Format bebas dari Pengaturan, mis. "15/BOSP/XI/2026" atau "BKT-007/2026": angka pertama = nomor awal, angka Romawi = bulan,
@@ -963,12 +963,13 @@ function imporCfg(){
 /* ─── HITUNG SALDO ───
    Dana masuk  -> bank +
    Tarik dana  -> bank -, tunai +
-   Belanja BKU -> tunai -
-   Pajak: terima (tgl lunas bayar) tunai +, stor (tgl stor pajak) tunai -
+   Belanja BKU -> tunai - (cara bayar Tunai) atau bank - (cara bayar Bank; data lama tanpa t.bayar = Tunai)
+   Pajak: terima (tgl lunas bayar) +, stor (tgl stor pajak) -, di kas yang sama dengan cara bayar belanjanya
    Urutan hari yang sama: masuk, tarik, belanja(+terima pajak), stor pajak */
 const RANK={debet:0,tarik:1,kredit:2};
 const mo=r=>{const y=r.tanggal.slice(0,4),Y=String(yr);return y<Y?0:y>Y?13:getMonth(r.tanggal)}; /* 0 = tahun lalu, 13 = tahun depan */
 const sortTx=l=>[...l].sort((a,b)=>a.tanggal.localeCompare(b.tanggal)||RANK[a.jenis]-RANK[b.jenis]||(a.dibuat||'').localeCompare(b.dibuat||'')||a.id.localeCompare(b.id));
+const via=t=>t.bayar==='bank'?'bank':'tunai';
 function run(list,s0){
  s0=s0||sa;let bank=s0.bank,tunai=s0.tunai,err=null,n=0;const rows=[],ev=[];
  list.forEach(t=>{
@@ -985,14 +986,18 @@ function run(list,s0){
   if(e.k==='m'){
    if(t.jenis==='debet')bank+=t.jumlah;
    else if(t.jenis==='tarik'){bank-=t.jumlah;tunai+=t.jumlah}
+   else if(via(t)==='bank')bank-=t.jumlah;
    else tunai-=t.jumlah;
-   if(!err&&bank<0)err={t,k:'bank',v:bank};
-   if(!err&&tunai<0&&!(t.jenis==='kredit'&&t.pajak))err={t,k:'tunai',v:tunai}; /* belanja berpajak dicek setelah pajak diterima (event 't') */
+   const tunda=t.jenis==='kredit'&&t.pajak?via(t):''; /* kas belanja berpajak dicek setelah pajak diterima (event 't') */
+   if(!err&&bank<0&&tunda!=='bank')err={t,k:'bank',v:bank};
+   if(!err&&tunai<0&&tunda!=='tunai')err={t,k:'tunai',v:tunai};
    rows.push({...t,rt:'main',no:++n,bank,tunai});
   }else{
    const p=t.pajak,lb=(fP(p.kode)||{}).label||'',ter=e.k==='t';
-   tunai+=ter?p.jumlah:-p.jumlah;
-   if(!err&&tunai<0)err={t,k:'tunai',v:tunai};
+   const d=ter?p.jumlah:-p.jumlah,k=via(t);
+   if(k==='bank')bank+=d;else tunai+=d;
+   const v=k==='bank'?bank:tunai;
+   if(!err&&v<0)err={t,k,v};
    rows.push({id:t.id+(ter?'_tp':'_ts'),parentId:t.id,rt:'tax',tk:e.k,pk:p.kode,pb:t.noBukti,tanggal:e.d,noBukti:'',uraian:`${ter?'Terima':'Setor'} Pajak ${lb} ${t.uraian}`,jenis:ter?'debet':'kredit',jumlah:p.jumlah,bank,tunai});
   }
  });
@@ -1001,9 +1006,10 @@ function run(list,s0){
 function tot(){
  const s=j=>tx.filter(t=>t.jenis===j).reduce((a,t)=>a+t.jumlah,0);
  const masuk=s('debet'),tarik=s('tarik'),real=s('kredit');
- return{masuk,tarik,real,sisa:masuk-real,bank:sa.bank+masuk-tarik,tunai:sa.tunai+tarik-real};
+ const rb=tx.filter(t=>t.jenis==='kredit'&&via(t)==='bank').reduce((a,t)=>a+t.jumlah,0);
+ return{masuk,tarik,real,sisa:masuk-real,bank:sa.bank+masuk-tarik-rb,tunai:sa.tunai+tarik-real+rb};
 }
-const errMsg=e=>`${e.k==='bank'?'Saldo bank':'Saldo tunai'} tidak cukup untuk "${e.t.uraian}" (${tglS(e.t.tanggal)}), kurang ${rp(-e.v)}.${e.k==='tunai'?`${e.t.jenis==='kredit'&&!e.t.pajak?` Saldo tunai sebelum belanja ini ${rp(e.v+e.t.jumlah)}.`:''} Lakukan Tarik Dana dulu.`:''}`;
+const errMsg=e=>`${e.k==='bank'?'Saldo bank':'Saldo tunai'} tidak cukup untuk "${e.t.uraian}" (${tglS(e.t.tanggal)}), kurang ${rp(-e.v)}.${e.t.jenis==='kredit'&&!e.t.pajak?` Saldo ${e.k} sebelum belanja ini ${rp(e.v+e.t.jumlah)}.`:''}${e.k==='tunai'?' Lakukan Tarik Dana dulu'+(e.t.jenis==='kredit'?', atau pilih cara bayar Bank.':'.'):''}`;
 function commit(list,msg){
  list=renumber(list);
  const r=run(list);
@@ -1039,7 +1045,7 @@ function fTgl(v){
  autoNo();if($('f-no'))$('f-no').value=F.noBukti;
  upd();saveDraft();
 }
-function setJ(j){F.jenis=j;F.komponen=j==='kredit'?'2':'0';F.pajakOn=false;if(j==='kredit'){F.tglTrx=F.tanggal;F.tglStor=F.tanggal}autoNo();render()}
+function setJ(j){F.jenis=j;F.komponen=j==='kredit'?'2':'0';F.pajakOn=false;F.bayar='tunai';if(j==='kredit'){F.tglTrx=F.tanggal;F.tglStor=F.tanggal}autoNo();render()}
 function fmt(el,tid){
  const d=el.value.replace(/\D/g,'');el.value=d?(+d).toLocaleString('id-ID'):'';
  const n=+d||0,t=$(tid);
@@ -1066,19 +1072,19 @@ function doSubmit(again){
   if(sd.slice(0,4)!==yr){toast('⚠️ Tanggal stor pajak harus di tahun '+yr);return}
  }
  const pajak=k&&f.pajakOn&&pi?{kode:pi.kode,persen:pi.persen,jumlah:hitP(j,pi),tglStor:sd,ntpn:f.ntpn.trim()}:null;
- const e={tanggal:f.tanggal,tglTrx:k?(f.tglTrx||f.tanggal):'',noBukti:f.noBukti,kode:k?f.kode.trim():'',uraian:f.uraian.trim(),komponen:k?f.komponen:'0',jenis:f.jenis,jumlah:j,ket:f.ket,guruId:k?f.guruId:'',tukang:k&&!!f.tukang,pajak,rapat:k&&f.rapatOn?{...f.rp}:null,sppd:k&&f.sppdOn&&f.sp.length?f.sp.map(x=>({...x})):null,rek:k?f.rek:''};
+ const e={tanggal:f.tanggal,tglTrx:k?(f.tglTrx||f.tanggal):'',noBukti:f.noBukti,kode:k?f.kode.trim():'',uraian:f.uraian.trim(),komponen:k?f.komponen:'0',jenis:f.jenis,jumlah:j,ket:f.ket,guruId:k?f.guruId:'',tukang:k&&!!f.tukang,pajak,rapat:k&&f.rapatOn?{...f.rp}:null,sppd:k&&f.sppdOn&&f.sp.length?f.sp.map(x=>({...x})):null,rek:k?f.rek:'',...(k&&f.bayar==='bank'?{bayar:'bank'}:{})};
  /* dibuat = waktu pertama kali disimpan; otomatis, tidak bisa diubah, dipertahankan saat edit */
  const nid=f.tid||uid();
  const list=editId?tx.map(t=>t.id===editId?{...e,id:editId,dibuat:t.dibuat}:t):[...tx,{...e,id:nid,dibuat:new Date().toISOString()}];
  if(!commit(list,editId?'✅ Transaksi diperbarui':'✅ Transaksi disimpan'))return;
  lastSv=k?{id:editId||nid,uraian:e.uraian,jumlah:j,tanggal:e.tanggal}:null;
  if(k&&f.guruId)try{localStorage.setItem(GK,f.guruId)}catch(e){}
- const keep=again===true&&!editId?{jenis:f.jenis,tanggal:f.tanggal,tglTrx:f.tglTrx,tglStor:f.tglStor,komponen:f.komponen,guruId:f.guruId,kode:f.kode,rek:f.rek}:null;
+ const keep=again===true&&!editId?{jenis:f.jenis,tanggal:f.tanggal,tglTrx:f.tglTrx,tglStor:f.tglStor,komponen:f.komponen,guruId:f.guruId,kode:f.kode,rek:f.rek,bayar:f.bayar}:null;
  editId=null;newForm();if(keep){Object.assign(F,keep);autoNo()}render();
 }
 function doEdit(id){
  const t=tx.find(x=>x.id===id);if(!t)return;
- F={tanggal:t.tanggal,tglTrx:t.tglTrx||t.tanggal,tglStor:(t.pajak&&t.pajak.tglStor)||t.tanggal,ntpn:(t.pajak&&t.pajak.ntpn)||'',noBukti:t.noBukti,kode:t.kode||'',uraian:t.uraian,komponen:t.komponen,jenis:t.jenis,jumlah:String(t.jumlah),ket:t.ket||'',guruId:t.guruId||'',tukang:!!t.tukang,pajakOn:!!t.pajak,pajakKode:t.pajak?t.pajak.kode:'pph23',rapatOn:!!t.rapat,rp:{...newRp(),...(t.rapat||{})},sppdOn:!!(t.sppd&&t.sppd.length),sp:JSON.parse(JSON.stringify(t.sppd||[])),rek:t.rek||''};
+ F={tanggal:t.tanggal,tglTrx:t.tglTrx||t.tanggal,tglStor:(t.pajak&&t.pajak.tglStor)||t.tanggal,ntpn:(t.pajak&&t.pajak.ntpn)||'',noBukti:t.noBukti,kode:t.kode||'',uraian:t.uraian,komponen:t.komponen,jenis:t.jenis,bayar:via(t),jumlah:String(t.jumlah),ket:t.ket||'',guruId:t.guruId||'',tukang:!!t.tukang,pajakOn:!!t.pajak,pajakKode:t.pajak?t.pajak.kode:'pph23',rapatOn:!!t.rapat,rp:{...newRp(),...(t.rapat||{})},sppdOn:!!(t.sppd&&t.sppd.length),sp:JSON.parse(JSON.stringify(t.sppd||[])),rek:t.rek||''};
  editId=id;clearDraft();tab='input';render();scrollTo(0,0);
 }
 /* hapus semua transaksi (dana masuk, tarik dana, belanja) di satu bulan. commit() menolak kalau saldo jadi minus. */
@@ -1268,7 +1274,8 @@ function ringkas(s,y=yr){
  const t=ld(TXK(y,s))||[],a=ld(SAK(y,s))||{bank:0,tunai:0},c=cfgOf(y,s);
  const sum=j=>t.filter(x=>x.jenis===j).reduce((n,x)=>n+x.jumlah,0);
  const masuk=sum('debet'),tarik=sum('tarik'),real=sum('kredit');
- return{nama:srcNama(s),pagu:+c.pagu||0,masuk,real,bank:(a.bank||0)+masuk-tarik,tunai:(a.tunai||0)+tarik-real};
+ const rb=t.filter(x=>x.jenis==='kredit'&&via(x)==='bank').reduce((n,x)=>n+x.jumlah,0);
+ return{nama:srcNama(s),pagu:+c.pagu||0,masuk,real,bank:(a.bank||0)+masuk-tarik-rb,tunai:(a.tunai||0)+tarik-real+rb};
 }
 /* gabungan semua sumber dana untuk tahun aktif: total + rincian per sumber (tampil jika sumbernya lebih dari satu) */
 function gabHtml(){
@@ -1386,7 +1393,7 @@ function vDash(){
  const al=[];
  if(wait.length)al.push(['bkupj','🧾',`${wait.length} pajak menunggu disetor`,rp(wait.reduce((s,t)=>s+t.pajak.jumlah,0))]);
  if(noN.length)al.push(['rekap','🔢',`${noN.length} pajak belum ada NTPN`,'Isi lewat ✏️']);
- if(T.tunai<=0&&T.bank>0)al.push(['input','🏧','Saldo tunai habis','Tarik dana dulu']);
+ if(T.tunai<=0&&T.bank>0)al.push(['input','🏧','Saldo tunai habis','Tarik dana dulu, atau bayar lewat Bank']);
  const lb=ld(LBK),hr=lb?Math.floor((Date.now()-new Date(lb))/864e5):null;
  if(hr===null||hr>=7)al.push(['set','💾',hr===null?'Belum pernah unduh cadangan':`Belum backup ${hr} hari`,'Unduh di Pengaturan']);
  /* grafik bulanan: dana masuk vs belanja */
@@ -1416,7 +1423,7 @@ function vDash(){
  /* buku kas masih kosong: panduan langkah pertama, bukan deretan angka nol */
  if(!tx.length){
   const py=String(+yr-1),prev=!!(ld(TXK(py))||ld(SAK(py))),noSa=!sa.bank&&!sa.tunai;
-  return gab+stats+`<div class="card">${empty('input',`Yuk mulai catat BOS ${yr}`,`Buku kas ${yr} masih kosong. Urutan yang biasa dipakai:<ol class="ems"><li>Isi <b>saldo awal</b> (sisa bulan Desember)</li><li>Catat <b>dana masuk</b> BOS</li><li><b>Tarik dana</b> ke tunai, lalu catat belanja</li></ol>`,[['➕ Catat dana masuk',"go('input')"],...(prev&&noSa?[[`🔄 Ambil saldo dari Des ${+yr-1}`,'carry()']]:[]),['⚙️ Atur saldo awal',"go('set')"]])}</div>`;
+  return gab+stats+`<div class="card">${empty('input',`Yuk mulai catat BOS ${yr}`,`Buku kas ${yr} masih kosong. Urutan yang biasa dipakai:<ol class="ems"><li>Isi <b>saldo awal</b> (sisa bulan Desember)</li><li>Catat <b>dana masuk</b> BOS</li><li>Catat belanja: bayar lewat <b>Bank</b>, atau <b>Tarik dana</b> dulu untuk bayar tunai</li></ol>`,[['➕ Catat dana masuk',"go('input')"],...(prev&&noSa?[[`🔄 Ambil saldo dari Des ${+yr-1}`,'carry()']]:[]),['⚙️ Atur saldo awal',"go('set')"]])}</div>`;
  }
  const pt=pc(T.real);
  const serap=`<div class="card"><div class="row" style="font-size:13px;margin-bottom:7px;flex-wrap:wrap"><span>🎯 Pagu terpakai</span><b>${cfg.pagu>0?`${rp(T.real)} dari ${rp(cfg.pagu)} (${pt.toFixed(1)}%)`:'Pagu belum diisi — isi di Pengaturan → Manajemen BOS'}</b></div>
@@ -1469,7 +1476,7 @@ function vRiw(){
   return `<div class="card" style="border-left:4px solid ${c}"><div class="row" style="align-items:flex-start">
    <div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13px">${esc(t.uraian)}</div>
     <div style="font-size:11px;color:#6b7280;margin-top:3px;line-height:1.6">📅 ${t.jenis==='kredit'?'Lunas bayar':'Tanggal'} <b>${tglS(t.tanggal)}</b> · ${t.dibuat?`🕐 Diinput <b>${tglJam(t.dibuat)}</b>`:'<span style="color:#9ca3af">🕐 Diinput: tidak tercatat (data lama)</span>'}${t.noBukti?` · ${esc(t.noBukti)}`:''}</div>
-    <div style="margin-top:4px"><span class="bd" style="background:${c}1a;color:${c}">${ic} ${lb}</span>${k?` <span class="bd" style="background:${k.color}22;color:${k.color}">${k.nama}</span>`:''}${dk.filter(x=>x.trx===t.id).map(x=>` <span class="bd" style="cursor:pointer;background:${DKC[x.t]}22;color:${DKC[x.t]}" onclick="dokOpenId('${x.id}')">📎 ${DOKN[x.t]}</span>`).join('')}</div></div>
+    <div style="margin-top:4px"><span class="bd" style="background:${c}1a;color:${c}">${ic} ${lb}</span>${k?` <span class="bd" style="background:#f1f5f9;color:#334155">${via(t)==='bank'?'🏦 Bank':'💵 Tunai'}</span>`:''}${k?` <span class="bd" style="background:${k.color}22;color:${k.color}">${k.nama}</span>`:''}${dk.filter(x=>x.trx===t.id).map(x=>` <span class="bd" style="cursor:pointer;background:${DKC[x.t]}22;color:${DKC[x.t]}" onclick="dokOpenId('${x.id}')">📎 ${DOKN[x.t]}</span>`).join('')}</div></div>
    <div style="text-align:right;flex-shrink:0"><div style="font-weight:800;font-size:15px;color:${c}">${sg}${rp(t.jumlah)}</div>
     <div style="margin-top:6px"><button class="ib" title="Edit" onclick="doEdit('${t.id}')">✏️</button><button class="ib" title="Hapus" onclick="delId='${t.id}';render()">🗑️</button></div></div></div></div>`}).join('')
  :`<div class="card">${tx.length?empty('riwayat','Tidak ada transaksi yang cocok','Coba ganti filter jenis atau bulan.',[['Tampilkan semua',"rwJ='all';rwM='0';render()"]]):empty('riwayat','Belum ada transaksi','Dana masuk, tarik dana, dan belanja yang Anda catat akan tampil di sini beserta waktu inputnya.',[['➕ Catat transaksi',"go('input')"]])}</div>`}`;
@@ -1479,9 +1486,9 @@ function vRiw(){
 function sumHtml(){
  const f=F,j=cleanNum(f.jumlah);if(f.jenis!=='kredit'||!j)return '';
  const pi=fP(f.pajakKode),pj=f.pajakOn&&pi?hitP(j,pi):0,cur=editId?tx.find(x=>x.id===editId):null;
- const tmp={id:editId||'~',jenis:'kredit',tanggal:f.tanggal,jumlah:j,uraian:f.uraian||'belanja ini',pajak:pj?{kode:pi.kode,jumlah:pj,tglStor:f.tglStor||f.tanggal}:null};
- const e=run([...(editId?tx.filter(t=>t.id!==editId):tx),tmp]).err,after=tot().tunai+(cur&&cur.jenis==='kredit'?cur.jumlah:0)-j;
- return `Dibayar bersih${pj?' setelah pajak':''}: <b>${rp(j-pj)}</b> · Saldo tunai setelah belanja ini: <b style="color:${after<0?'#dc2626':'#166534'}">${rp(after)}</b>${e&&e.t===tmp?`<div style="color:#dc2626;font-weight:700;margin-top:4px">⚠️ ${esc(errMsg(e))}</div>`:''}`;
+ const tmp={id:editId||'~',jenis:'kredit',tanggal:f.tanggal,jumlah:j,bayar:f.bayar,uraian:f.uraian||'belanja ini',pajak:pj?{kode:pi.kode,jumlah:pj,tglStor:f.tglStor||f.tanggal}:null};
+ const e=run([...(editId?tx.filter(t=>t.id!==editId):tx),tmp]).err,ch=via(f),after=tot()[ch]+(cur&&cur.jenis==='kredit'&&via(cur)===ch?cur.jumlah:0)-j;
+ return `Dibayar bersih${pj?' setelah pajak':''}: <b>${rp(j-pj)}</b> · Saldo ${ch} setelah belanja ini: <b style="color:${after<0?'#dc2626':'#166534'}">${rp(after)}</b>${e&&e.t===tmp?`<div style="color:#dc2626;font-weight:700;margin-top:4px">⚠️ ${esc(errMsg(e))}</div>`:''}`;
 }
 function vInput(){
  spSync();
@@ -1490,9 +1497,11 @@ function vInput(){
  const jt=[['debet','💰 Dana Masuk','#16a34a'],['tarik','🏧 Tarik Dana','#0369a1'],['kredit','💸 Belanja (BKU)','#dc2626']];
  const note=f.jenis==='debet'?'Dana masuk otomatis <b>menambah saldo bank</b>.'
   :f.jenis==='tarik'?`Saldo bank <b>berkurang</b> sebesar jumlah tarik, saldo tunai <b>bertambah</b>. Saldo bank: <b>${rp(T.bank)}</b> | Saldo tunai: <b>${rp(T.tunai)}</b>`
-  :`Belanja <b>mengurangi saldo tunai</b> dan sisa dana masuk. Saldo tunai: <b>${rp(T.tunai)}</b>`;
+  :`Belanja <b>mengurangi saldo tunai atau bank</b> (pilih di <b>Cara Bayar</b>) dan sisa dana masuk.`;
  const noInp=k?`<input id="f-no" value="${esc(f.noBukti)}" readonly title="Otomatis menurut tanggal lunas bayar" style="background:#f3f4f6;color:#6b7280">`:`<input id="f-no" value="${esc(f.noBukti)}" oninput="fset('noBukti',this.value)">`;
  const uraian=`<label>📝 Uraian *</label><input value="${esc(f.uraian)}" oninput="fset('uraian',this.value)" placeholder="${f.jenis==='debet'?'Contoh: Penerimaan Dana BOS Tahap 1':f.jenis==='tarik'?'Contoh: Pengambilan dana BOS':'Contoh: Belanja Cetak Soal PAT Kelas 6'}">`;
+ const bayar=`<fieldset style="border:0;padding:0;margin:12px 0 0;min-width:0"><legend style="font-size:12px;font-weight:600;margin-bottom:6px">💳 Cara Bayar *</legend>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[['tunai','💵 Tunai'],['bank','🏦 Bank / Transfer']].map(([v,l])=>{const on=via(f)===v;return `<label for="by-${v}" style="display:flex;align-items:center;gap:8px;margin:0;min-height:56px;padding:8px 10px;border-radius:12px;cursor:pointer;border:2px solid ${on?'#0f766e':'#e5e7eb'};background:${on?'#f0fdfa':'#fff'}"><input type="radio" name="bayar" id="by-${v}"${on?' checked':''} onchange="F.bayar='${v}';render();$('by-${v}').focus()" style="width:18px;height:18px;margin:0;flex-shrink:0;accent-color:#0f766e"><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:${on?'#0f766e':'#374151'}">${l}</span><span style="display:block;font-size:11px;color:#4b5563">Saldo ${rp(T[v])}</span></span></label>`}).join('')}</div></fieldset>`;
  const jumlah=`<label>💵 Jumlah (Rp) *</label>
   <input id="f-jml" inputmode="numeric" placeholder="0"${spLock(f)?' readonly title="Otomatis = total biaya SPPD"':''} style="${spLock(f)?'background:#f3f4f6;':''}font-size:18px;font-weight:700;color:${k?'#dc2626':f.jenis==='tarik'?'#0369a1':'#16a34a'}" value="${f.jumlah?(+f.jumlah).toLocaleString('id-ID'):''}" oninput="onJml(this)">
   ${spLock(f)?'<div style="font-size:11px;color:#7C3AED;margin-top:4px">✈️ Otomatis = total biaya transport semua SPPD (ubah lewat tombol SPPD di bawah)</div>':''}<div class="tbx" id="f-terb" style="display:${j>0?'block':'none'}">✍️ ${terbilang(j)}</div>${k?`<div class="info" id="f-sum" style="margin:8px 0 0">${sumHtml()}</div>`:''}`;
@@ -1509,7 +1518,7 @@ function vInput(){
    <select onchange="pickRek(this.value)"><option value="">— Pilih nama rekening —</option>${rk.map(x=>`<option value="${x.id}"${(f.rek?f.rek===x.id:f.kode&&rk.find(y=>y.kode===f.kode)===x)?' selected':''}>${esc(x.nama)}</option>`).join('')}</select>
    <div class="g2"><div><label>🔖 Kode Rekening</label><input id="f-kode" value="${esc(f.kode)}" oninput="fset('kode',this.value);F.rek=''" placeholder="Terisi otomatis"></div>
    <div><label>🏷️ Komponen BOS</label><select id="f-komp" onchange="fset('komponen',this.value)">${KOMP.map((x,i)=>`<option value="${x.kode}"${f.komponen===x.kode?' selected':''}>${i+1}. ${x.full}</option>`).join('')}</select></div></div>
-   ${uraian}${jumlah}</div>
+   ${uraian}${bayar}${jumlah}</div>
   <div class="card"><div class="ct">🧾 Pajak &amp; Pelaksana</div>
    <div style="padding:11px;background:#fefce8;border-radius:10px;border:1px solid #fde68a">
     <div style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pjcb"${f.pajakOn?' checked':''} onchange="F.pajakOn=this.checked;render()"><label for="pjcb" style="margin:0;font-size:13px;color:#CA8A04;cursor:pointer">🧾 Ada Pajak?</label></div>
