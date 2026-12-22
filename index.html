@@ -12,7 +12,36 @@
 <script>/* tema dipasang sebelum halaman digambar supaya tidak berkedip; default mengikuti pengaturan perangkat */try{var t=localStorage.getItem('bos-tema');if(!t&&matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style id="pg">@page{margin:1cm;size:A4 portrait}</style>
+<style id="pg">@page{margin:1cm;size:A4 portrait}
+/* Laporan Gabungan: tampilan polos (tanpa gradasi/emoji), hanya di dalam .gab */
+.gab .card{border-radius:10px;border:1px solid #e2e8f0;box-shadow:none;padding:16px}
+.gab .ct{font-size:14px;font-weight:700;color:#0f172a;margin-bottom:12px}
+.gab .ct::before{display:none}
+.gab .bar,.gab .bar i{height:8px;background-image:none!important}
+.gab .bar{background:#eef2f6}
+.gab .gh{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.gab .gsrc{font-size:13px;color:#475569;margin:16px 2px 8px}.gab .gsrc b{color:#0f172a;font-size:15px}.gab .gsrc span:not(.dot){color:#64748b}
+.gab .gc{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;cursor:pointer;background:#fff}
+.gab .gc:has(input:checked){border-color:#0f766e;background:#f0fdfa}
+.gab .gc input{width:18px;height:18px;accent-color:#0f766e}
+.gab .gseg{display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;margin-top:12px}
+.gab .gseg button{min-height:44px;padding:0 16px;border:0;background:#fff;font-size:13px;color:#334155;cursor:pointer}
+.gab .gseg button+button{border-left:1px solid #cbd5e1}
+.gab .gseg button[aria-pressed=true]{background:#0f766e;color:#fff;font-weight:600}
+.gab .gk{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:#e2e8f0;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:11px}
+.gab .gk>div{background:#fff;padding:14px 18px}
+.gab .gk small{display:block;font-size:12px;color:#64748b;margin-bottom:4px}
+.gab .gk b{font-size:18px;color:#0f172a;font-variant-numeric:tabular-nums}
+.gab .gk>div:first-child b{font-size:24px;color:#0f766e}
+.gab>.row>.btn{background:#fff!important;background-image:none!important;color:#0f766e;border:1px solid #0f766e;box-shadow:none!important;border-radius:8px;min-height:44px;padding:0 16px;font-weight:600}
+.gab table{font-variant-numeric:tabular-nums}
+.gab table th{font-weight:600;color:#64748b;font-size:11px;padding:6px 8px;border-bottom:1px solid #cbd5e1;white-space:nowrap}
+.gab table td{padding:7px 8px;border-bottom:1px solid #eef2f6;white-space:nowrap}
+.gab table td:first-child,.gab table th:first-child{position:sticky;left:0;background:#fff;white-space:normal;min-width:130px}
+.gab table .z{color:#cbd5e1}
+.gab table td+td,.gab table th+th{min-width:66px}
+.gab table .tt td{border-top:2px solid #334155;border-bottom:0}
+</style>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#f0fdf4;color:#1a2e1a}
@@ -1247,9 +1276,11 @@ function gabData(y,ids=SRCS.map(s=>s.id)){
 }
 function gabTabel(D){
  const ths=MO.slice(1).map(m=>`<th style="text-align:right">${m.slice(0,3)}</th>`).join('');
+ const td=x=>x?`<td style="text-align:right">${num(x)}</td>`:`<td class="z" style="text-align:right">–</td>`;
  return `<table style="width:100%;border-collapse:collapse;font-size:12px">
   <tr><th style="text-align:left">Komponen</th>${ths}<th style="text-align:right">Jumlah</th></tr>
-  ${KOMP.map(k=>{const v=D.map(r=>r.k[k.kode]||0);return `<tr><td>${esc(k.nama)}</td>${v.map(x=>`<td style="text-align:right">${x?num(x):'-'}</td>`).join('')}<td style="text-align:right"><b>${num(v.reduce((a,x)=>a+x,0))}</b></td></tr>`}).join('')}
+  ${KOMP.map(k=>{const v=D.map(r=>r.k[k.kode]||0);return `<tr><td>${esc(k.nama)}</td>${v.map(td).join('')}<td style="text-align:right"><b>${num(v.reduce((a,x)=>a+x,0))}</b></td></tr>`}).join('')}
+  <tr class="tt" style="font-weight:700"><td>Jumlah</td>${D.map(r=>`${td(r.o)}`).join('')}<td style="text-align:right">${num(D.reduce((a,r)=>a+r.o,0))}</td></tr>
  </table>`;
 }
 function gabCetak(){
@@ -1263,35 +1294,62 @@ function gabCetak(){
   <div style="font-weight:700;margin:8px 0 4px">Belanja per Komponen per Bulan</div>
   <table style="width:100%;border-collapse:collapse" border="1" cellpadding="3">${gabTabel(D).replace(/<table[^>]*>/,'').replace('</table>','')}</table></div>`,'landscape');
 }
+const gabS=v=>v<0?'-'+gabS(-v):v>=1e9?(v/1e9).toFixed(1)+' M':v>=1e6?(v/1e6).toFixed(v>=1e7?0:1)+' jt':v>=1e3?Math.round(v/1e3)+' rb':String(Math.round(v));
+/* grafik SVG generik: Ls=[{n,c,v:[12 nilai]}]; 'bar' = batang berkelompok, 'line' = garis. Garis bantu, sumbu, angka di grafik (tablet tidak punya hover) */
+function gabChart(Ls,mode,aria){
+ const W=640,H=230,L=46,R=8,T=40,B=24,iw=W-L-R,ih=H-T-B,sw=iw/12,N=Ls.length;
+ const vals=Ls.flatMap(l=>l.v),lo=Math.min(0,...vals),hi=Math.max(1e5,...vals);
+ const Y=v=>+(T+ih-(v-lo)/(hi-lo)*ih).toFixed(1),X=m=>+(L+(m-.5)*sw).toFixed(1),y0=Y(0);
+ const grid=[0,.5,1].map(f=>{const v=lo+(hi-lo)*f,y=Y(v);return `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e8f0"/><text x="${L-6}" y="${y+3}" text-anchor="end" font-size="10" fill="#64748b">${gabS(v)}</text>`}).join('');
+ const lab=MO.slice(1).map((n,i)=>`<text x="${X(i+1)}" y="${H-7}" text-anchor="middle" font-size="10" fill="#64748b">${n.slice(0,3)}</text>`).join('');
+ const hov=MO.slice(1).map((n,i)=>`<rect x="${(L+i*sw).toFixed(1)}" y="0" width="${sw.toFixed(1)}" height="${H-B}" fill="transparent" data-tip="${n} ${yr}|${Ls.map(l=>`${esc(l.n)} ${rp(l.v[i])}`).join('|')}"/>`).join('');
+ let g='';
+ if(mode==='bar'){const bw=Math.min(15,(sw-6)/N-1),x0=-N*(bw+1)/2+.5;
+  Ls.forEach((l,k)=>l.v.forEach((v,i)=>{if(v<=0)return;const x=X(i+1)+x0+k*(bw+1),y=Y(v);
+   g+=`<rect x="${x.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${(y0-y).toFixed(1)}" rx="2" fill="${l.c}"/>`+(N<=3?`<text transform="translate(${(x+bw/2+3).toFixed(1)},${y-4}) rotate(-90)" font-size="9" fill="#475569">${gabS(v)}</text>`:'')}))}
+ else Ls.forEach(l=>{g+=`<polyline fill="none" stroke="${l.c}" stroke-width="2.5" stroke-linejoin="round" points="${l.v.map((v,i)=>X(i+1)+','+Y(v)).join(' ')}"/>`+l.v.map((v,i)=>`<circle cx="${X(i+1)}" cy="${Y(v)}" r="3.5" fill="${l.c}"/>${N===1?`<text x="${X(i+1)}" y="${Y(v)-9}" text-anchor="middle" font-size="9" fill="#475569">${gabS(v)}</text>`:''}`).join('')});
+ return `<div class="wrap"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:520px;height:auto;display:block" role="img" aria-label="${aria}">${grid}${lab}${g}${hov}</svg></div>`;
+}
 /* pilihan sumber dana di Laporan Gabungan: gabSel null = semua; gabSep = tampil terpisah per sumber, bukan dijumlah */
 let gabSel=null,gabSep=false;
 const gabIds=()=>{const v=(gabSel||[]).filter(id=>SRCS.some(s=>s.id===id));return v.length?v:SRCS.map(s=>s.id)};
 function gabTog(id){const v=gabIds();gabSel=v.includes(id)?(v.length>1?v.filter(x=>x!==id):v):[...v,id];render()}
+const gabCol=id=>PAL[SRCS.findIndex(s=>s.id===id)%PAL.length];
 function vGabungan(){
  const ids=gabIds(),sep=gabSep&&ids.length>1;
- const chip=(on,oc,l,c)=>`<button type="button" aria-pressed="${on}" onclick="${oc}" style="border:2px solid ${c};border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;background:${on?c:'#fff'};color:${on?'#fff':c}">${on?'✓ ':''}${l}</button>`;
- const pick=`<div class="card"><div class="ct">🏷️ Pilih Sumber Dana</div><div style="display:flex;flex-wrap:wrap;gap:8px">${SRCS.map((s,i)=>chip(ids.includes(s.id),`gabTog('${s.id}')`,esc(s.nama),PAL[i%PAL.length])).join('')}</div>
-  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${chip(!sep,'gabSep=false;render()','➕ Jumlahkan yang dipilih','#0f766e')}${chip(sep,'gabSep=true;render()','📊 Pisah per sumber','#0f766e')}</div>
-  <div style="font-size:11px;color:#64748b;margin-top:8px">Centang satu atau beberapa sumber. "Jumlahkan" = angka dijumlah jadi satu grafik; "Pisah" = satu set grafik untuk tiap sumber.</div></div>`;
- return `<div class="row" style="margin-bottom:11px;flex-wrap:wrap;gap:8px"><div style="font-size:12px;color:#64748b">${ids.length} dari ${SRCS.length} sumber dana · tahun ${yr}</div>
-   <button class="btn" onclick="gabCetak()">🖨️ Cetak Laporan Gabungan</button></div>${pick}`
- +(sep?ids.map((id,i)=>`<div class="ct" style="margin:16px 2px 8px;color:#0f766e">🏷️ ${esc(srcNama(id))}</div>`+gabBody(gabData(yr,[id]))).join(''):`<div class="ct" style="margin:4px 2px 8px;color:#0f766e">🏷️ ${ids.map(i=>esc(srcNama(i))).join(' + ')}</div>`+gabBody(gabData(yr,ids)));
+ const pick=`<div class="card"><div class="gh"><div class="ct" style="margin:0">Sumber dana</div><span style="font-size:12px;color:#64748b">${ids.length} dari ${SRCS.length} dipilih · TA ${yr}</span></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px">${SRCS.map(s=>`<label class="gc"><input type="checkbox" ${ids.includes(s.id)?'checked':''} onchange="gabTog('${s.id}')"><span class="dot" style="background:${gabCol(s.id)}"></span>${esc(s.nama)}</label>`).join('')}</div>
+  ${ids.length>1?`<div class="gseg" role="group" aria-label="Cara tampil"><button type="button" aria-pressed="${!sep}" onclick="gabSep=false;render()">Jumlahkan</button><button type="button" aria-pressed="${sep}" onclick="gabSep=true;render()">Bandingkan per sumber</button></div>`:''}</div>`;
+ const hd=`<div class="gsrc"><b>${ids.map(i=>esc(srcNama(i))).join(' + ')}</b>${ids.length>1?' <span>dijumlahkan</span>':''}</div>`;
+ return `<div class="gab"><div class="row" style="margin-bottom:11px;flex-wrap:wrap;gap:8px"><div style="font-size:12px;color:#64748b">Laporan gabungan · tahun ${yr}</div>
+   <button class="btn" onclick="gabCetak()">Cetak laporan</button></div>${pick}`+(sep?gabPisah(ids):hd+gabBody(gabData(yr,ids)))+'</div>';
+}
+const gabTd=x=>x?`<td style="text-align:right">${num(x)}</td>`:`<td class="z" style="text-align:right">–</td>`;
+/* bandingkan per sumber: satu grafik berkelompok per ukuran, skala sama, warna = sumber dana */
+function gabPisah(ids){
+ const S=ids.map(id=>({n:srcNama(id),c:gabCol(id),D:gabData(yr,[id])})),sum=(D,f)=>D.reduce((a,r)=>a+f(r),0);
+ const leg=`<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#64748b;margin-top:8px">${S.map(s=>`<span><span class="dot" style="background:${s.c}"></span>${esc(s.n)}</span>`).join('')}</div>`;
+ const ser=f=>S.map(s=>({n:s.n,c:s.c,v:s.D.map(f)})),dot=s=>`<span class="dot" style="background:${s.c}"></span>${esc(s.n)}`;
+ const ring=S.map(s=>`<tr><td>${dot(s)}</td>${gabTd(sum(s.D,r=>r.i))}${gabTd(sum(s.D,r=>r.o))}${gabTd(s.D[11].s)}</tr>`).join('');
+ const kom=KOMP.map(k=>({k,v:S.map(s=>sum(s.D,r=>r.k[k.kode]||0))})).filter(x=>x.v.some(Boolean));
+ return `<div class="card"><div class="ct">Ringkasan per sumber (Rp)</div><div class="wrap"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th style="text-align:left">Sumber dana</th><th style="text-align:right">Dana masuk</th><th style="text-align:right">Belanja</th><th style="text-align:right">Saldo kas akhir tahun</th></tr>${ring}
+  <tr class="tt"><td>Jumlah</td>${gabTd(S.reduce((a,s)=>a+sum(s.D,r=>r.i),0))}${gabTd(S.reduce((a,s)=>a+sum(s.D,r=>r.o),0))}${gabTd(S.reduce((a,s)=>a+s.D[11].s,0))}</tr></table></div></div>
+ <div class="card"><div class="ct">Dana masuk per bulan</div>${gabChart(ser(r=>r.i),'bar','Grafik batang dana masuk per bulan, dibandingkan antar sumber dana')}${leg}</div>
+ <div class="card"><div class="ct">Belanja per bulan</div>${gabChart(ser(r=>r.o),'bar','Grafik batang belanja per bulan, dibandingkan antar sumber dana')}${leg}</div>
+ <div class="card"><div class="ct">Saldo kas akhir bulan</div>${gabChart(ser(r=>r.s),'line','Grafik garis saldo kas akhir bulan tiap sumber dana')}${leg}</div>
+ <div class="card"><div class="ct">Belanja per komponen (Rp)</div>${kom.length?`<div class="wrap"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th style="text-align:left">Komponen</th>${S.map(s=>`<th style="text-align:right">${esc(s.n)}</th>`).join('')}<th style="text-align:right">Jumlah</th></tr>${kom.map(x=>`<tr><td>${esc(x.k.nama)}</td>${x.v.map(gabTd).join('')}<td style="text-align:right"><b>${num(x.v.reduce((a,b)=>a+b,0))}</b></td></tr>`).join('')}</table></div>`:'<div style="font-size:13px;color:#64748b">Belum ada belanja.</div>'}</div>`;
 }
 function gabBody(D){
  const T={i:D.reduce((a,r)=>a+r.i,0),o:D.reduce((a,r)=>a+r.o,0)},saldo=D[11].s;
- const mx=Math.max(1,...D.map(r=>Math.max(r.i,r.o))),h=v=>Math.round(v/mx*110)+'px';
- const mxS=Math.max(1,...D.map(r=>Math.abs(r.s))),hs=v=>Math.round(Math.abs(v)/mxS*110)+'px';
- const kk=KOMP.map((k,i)=>({...k,c:PAL[i%PAL.length],v:D.reduce((a,r)=>a+(r.k[k.kode]||0),0)})).filter(k=>k.v>0),kt=Math.max(1,...kk.map(k=>k.v));
- const sc=(l,v)=>`<div class="sc" style="background:#0f766e"><small>${l}</small><b>${v}</b></div>`;
- return `<div class="stats">${sc('💰 Total Dana Masuk',rp(T.i))}${sc('💸 Total Belanja',rp(T.o))}${sc('💼 Saldo Kas Akhir Tahun',rp(saldo))}</div>
- <div class="card"><div class="ct">📈 Dana Masuk vs Belanja per Bulan ${yr}</div>
-  <div class="wrap"><div style="min-width:560px"><div class="mchart">${D.map((r,i)=>`<div class="mc" data-tip="${MO[i+1]} ${yr}|Dana masuk ${rp(r.i)}|Belanja ${rp(r.o)}"><div class="mb"><i style="height:${h(r.i)};background:#0369a1;--i:${i+1}"></i><i style="height:${h(r.o)};background:#f59e0b;--i:${i+1}"></i></div><span>${MO[i+1].slice(0,3)}</span></div>`).join('')}</div></div></div>
-  <div style="display:flex;gap:14px;font-size:11px;color:#64748b;margin-top:8px"><span><span class="dot" style="background:#0369a1"></span>Dana masuk</span><span><span class="dot" style="background:#f59e0b"></span>Belanja</span></div></div>
- <div class="card"><div class="ct">💼 Saldo Kas per Bulan (akhir bulan) ${yr}</div>
-  <div class="wrap"><div style="min-width:560px"><div class="mchart">${D.map((r,i)=>`<div class="mc" data-tip="${MO[i+1]} ${yr}|Saldo kas ${rp(r.s)}"><div class="mb"><i style="height:${hs(r.s)};background:#0f766e;--i:${i+1}"></i></div><span>${MO[i+1].slice(0,3)}</span></div>`).join('')}</div></div></div></div>
- <div class="card"><div class="ct">🍰 Belanja per Komponen ${yr}</div>
-  ${kk.length?kk.map(k=>`<div class="row" style="padding:5px 0;flex-wrap:wrap"><span style="min-width:150px;font-size:13px"><span class="dot" style="background:${k.c}"></span>${esc(k.nama)}</span><div class="bar" style="flex:1;min-width:120px"><i style="width:${k.v/kt*100}%;background:${k.c}"></i></div><b style="font-size:13px">${rp(k.v)}</b></div>`).join(''):'<div style="font-size:13px;color:#64748b">Belum ada belanja.</div>'}</div>
- <div class="card"><div class="ct">🗓️ Komponen per Bulan ${yr}</div><div class="wrap">${gabTabel(D)}</div></div>`;
+ const kk=KOMP.map(k=>({...k,v:D.reduce((a,r)=>a+(r.k[k.kode]||0),0)})).filter(k=>k.v>0).sort((a,b)=>b.v-a.v),kt=Math.max(1,...kk.map(k=>k.v));
+ const st=(l,v)=>`<div><small>${l}</small><b>${v}</b></div>`;
+ return `<div class="gk">${st('Saldo kas akhir tahun',rp(saldo))}${st('Dana masuk',rp(T.i))}${st('Belanja',rp(T.o))}</div>
+ <div class="card"><div class="ct">Dana masuk dan belanja per bulan</div>${gabChart([{n:'Dana masuk',c:'#0369a1',v:D.map(r=>r.i)},{n:'Belanja',c:'#f59e0b',v:D.map(r=>r.o)}],'bar','Grafik batang dana masuk dan belanja per bulan')}
+  <div style="display:flex;gap:14px;font-size:12px;color:#64748b;margin-top:8px"><span><span class="dot" style="background:#0369a1"></span>Dana masuk</span><span><span class="dot" style="background:#f59e0b"></span>Belanja</span></div></div>
+ <div class="card"><div class="ct">Saldo kas akhir bulan</div>${gabChart([{n:'Saldo kas',c:'#0f766e',v:D.map(r=>r.s)}],'line','Grafik garis saldo kas akhir tiap bulan')}</div>
+ <div class="card"><div class="ct">Belanja per komponen</div>
+  ${kk.length?kk.map(k=>`<div class="row" style="padding:6px 0;flex-wrap:wrap;gap:4px 10px"><span style="min-width:150px;font-size:13px">${esc(k.nama)}</span><div class="bar" style="flex:1;min-width:120px"><i style="width:${k.v/kt*100}%;background:#0f766e"></i></div><b style="font-size:13px;min-width:96px;text-align:right">${rp(k.v)}</b></div>`).join(''):'<div style="font-size:13px;color:#64748b">Belum ada belanja.</div>'}</div>
+ <div class="card"><div class="ct">Komponen per bulan</div><div class="wrap">${gabTabel(D)}</div></div>`;
 }
 function vDash(){
  const T=tot(),tp=today();
