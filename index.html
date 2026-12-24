@@ -211,13 +211,17 @@ button.sbg{display:flex;align-items:center;justify-content:space-between;width:1
 .em.sm{padding:6px 8px}.sm .emi{width:76px;height:76px;margin-bottom:4px}.sm .emt{width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:12px}.sm .emt .ic{width:18px;height:18px}.sm .emh{font-size:14px}.sm .ema{margin-top:10px}
 @media(prefers-reduced-motion:reduce){.em,.emt{animation:none}}
 
-/* ===== SKELETON LOADING ===== */
-@keyframes shim{to{transform:translateX(100%)}}
-.sk{position:relative;overflow:hidden;background:#e2e8f0;border-radius:8px}
-.sk::after{content:'';position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,#ffffffb3,transparent);animation:shim 1.4s ease-in-out infinite}
-.sb .sk,.top .sk{background:#ffffff24}
-.sb .sk::after,.top .sk::after{background:linear-gradient(90deg,transparent,#ffffff3d,transparent)}
-@media(prefers-reduced-motion:reduce){.sk::after{animation:none}}
+/* ===== LOADING SETELAH MASUK ===== */
+.ld{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#f4ecd6;background:radial-gradient(520px 420px at 50% 42%,#04785766,transparent 70%),linear-gradient(125deg,#064e3b,#022c22 46%,#071b16)}
+.ld-o{position:relative;width:132px;height:132px;display:grid;place-items:center}
+.ld-o::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 25%,#c6a15b,#fff3c4);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 0);mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 0);animation:spin 1.1s linear infinite}
+.ld-o img{animation:ldp 1.6s ease-in-out infinite}
+.ld b{font-size:22px;letter-spacing:.02em}.ld p{margin:0;font-size:14px;color:#b9ddd0}
+.ld-b{width:min(220px,60vw);height:4px;border-radius:9px;background:#ffffff1f;overflow:hidden}
+.ld-b i{display:block;width:40%;height:100%;border-radius:9px;background:linear-gradient(90deg,#c6a15b,#fbbf24);animation:ldm 1.2s ease-in-out infinite}
+@keyframes ldp{50%{transform:scale(1.08)}}
+@keyframes ldm{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){.ld-o::before,.ld-o img,.ld-b i{animation:none}}
 
 /* ===== BATANG BERJEJER PER KOMPONEN ===== */
 .mq{height:130px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
@@ -433,7 +437,7 @@ html[data-theme=dark] .info{background:#10241d;border-color:#1f4a3b;color:#a7f3d
 html[data-theme=dark] .tbx,html[data-theme=dark] .al{background:#2a2410;border-color:#5b4a14;color:#fcd34d}
 html[data-theme=dark] .al b{color:#fbbf24}
 html[data-theme=dark] .btn.gray{background:#1b2f29;color:#cfe3da}
-html[data-theme=dark] .bar,html[data-theme=dark] .sk{background:#1b2f29}
+html[data-theme=dark] .bar{background:#1b2f29}
 html[data-theme=dark] .lg:hover,html[data-theme=dark] .mc:hover{background:#ffffff0f}
 html[data-theme=dark] .stk{background:linear-gradient(transparent,#0a1411 35%)}
 /* menu samping mode terang: hijau muda; mode gelap tetap hijau tua */
@@ -914,39 +918,19 @@ async function migrateLocal(){
  ks.forEach(k=>{try{sv(k,JSON.parse(localStorage.getItem(k)))}catch(e){}});
  await flush();
 }
-/* Kerangka dashboard saat data dimuat. Memakai kelas layout asli (shell, sb, top, stats, dg) supaya
-   ukurannya sama dengan tampilan jadi; tidak boleh memakai cfg karena belum dimuat. */
+/* Layar loading saat data dimuat; tidak boleh memakai cfg karena belum dimuat. */
 function skel(){
- const b=(w,h,x)=>`<div class="sk" style="width:${w};height:${h};${x||''}"></div>`;
- const card=(inner,x)=>`<div class="card"${x?` style="${x}"`:''}>${inner}</div>`;
- const bars=[40,65,30,80,55,95,45,70,35,60,85,50].map(v=>`<div class="sk" style="flex:1;height:${v}%;border-radius:4px 4px 0 0"></div>`).join('');
- const rows=n=>Array.from({length:n},()=>`<div class="row" style="padding:8px 0">${b('55%','12px')}${b('22%','12px')}</div>`).join('');
- return `<div class="shell${sbMini?' mini':''}" role="status" aria-busy="true" aria-label="Memuat data BOS">
- <aside class="sb"><div class="sbh">${b('42px','42px','border-radius:14px;flex-shrink:0')}<div style="flex:1">${b('80%','12px')}${b('55%','9px','margin-top:7px')}</div></div>
-  <nav class="sbn">${Array.from({length:9},(_,i)=>b('100%','42px',`border-radius:12px;margin:${[0,2,5,8].includes(i)?'20px':'6px'} 0 6px`)).join('')}</nav></aside>
- <div class="mainc"><div class="top"><div class="hdr"><div class="mbtn"></div><div style="flex:1">${b('150px','13px')}${b('100px','9px','margin-top:7px')}</div>${b('70px','34px','border-radius:12px')}<div>${b('78px','9px')}${b('78px','9px','margin-top:6px')}</div></div></div>
- <main>
-  <div class="stats">${Array.from({length:4},()=>`<div class="card" style="margin:0;min-height:96px">${b('60%','10px')}${b('85%','20px','margin-top:12px')}${b('50%','9px','margin-top:10px')}</div>`).join('')}</div>
-  ${card(b('130px','14px')+b('100%','40px','margin-top:12px;border-radius:12px'))}
-  <div class="dg">
-   ${card(b('220px','14px')+`<div style="display:flex;gap:6px;align-items:flex-end;height:110px;margin-top:16px">${bars}</div>`)}
-   ${card(b('140px','14px')+b('45%','10px','margin-top:20px')+b('100%','12px','margin-top:8px;border-radius:99px')+b('50%','10px','margin-top:20px')+b('100%','12px','margin-top:8px;border-radius:99px'))}
-  </div>
-  <div class="dg">
-   ${card(b('180px','14px')+`<div style="display:flex;align-items:center;gap:16px;margin-top:14px">${b('130px','130px','border-radius:50%;flex-shrink:0')}<div style="flex:1">${rows(4)}</div></div>`)}
-   ${card(b('150px','14px')+`<div style="margin-top:8px">${rows(5)}</div>`)}
-  </div>
-  ${card(b('260px','14px')+`<div style="display:flex;gap:6px;align-items:flex-end;height:130px;margin-top:16px">${bars}</div>`)}
-  ${card(b('240px','14px')+`<div style="display:flex;gap:6px;align-items:flex-end;height:130px;margin-top:16px">${bars}</div>`)}
- </main></div></div>`;
+ return `<div class="ld" role="status" aria-busy="true"><div class="ld-o">${boskuIcon(84)}</div><b>BOSku</b><p>Menyiapkan data BOS…</p><div class="ld-b" aria-hidden="true"><i></i></div></div>`;
 }
-/* Transisi halus dari skeleton ke konten: sekali saja, tidak mengulang di render berikutnya */
+/* Transisi halus dari loading ke konten: sekali saja, tidak mengulang di render berikutnya */
 function fadeIn(){const s=document.querySelector('.shell');if(s&&s.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)s.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'})}
 async function start(){
  $('app').innerHTML=skel();
+ const t0=Date.now();
  const o=await fetchAll();
  if(!o){showLogin('Gagal memuat data. Periksa internet atau proyek Supabase (mungkin nonaktif).');return}
  DB=o;pend={};
+ if(justLogin)await new Promise(r=>setTimeout(r,1200-(Date.now()-t0))); /* baru login: animasi sempat terlihat */
  if(justLogin){justLogin=false;addLog('login','Masuk ke aplikasi')} /* setelah data termuat, supaya log lama tidak tertimpa */
  await migrateLocal();
  cfg={...DEF_CFG,...(ld(CFGK)||{})};
