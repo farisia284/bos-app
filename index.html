@@ -211,6 +211,10 @@ button.sbg{display:flex;align-items:center;justify-content:space-between;width:1
 .em.sm{padding:6px 8px}.sm .emi{width:76px;height:76px;margin-bottom:4px}.sm .emt{width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:12px}.sm .emt .ic{width:18px;height:18px}.sm .emh{font-size:14px}.sm .ema{margin-top:10px}
 @media(prefers-reduced-motion:reduce){.em,.emt{animation:none}}
 
+/* ===== DIGIT GULUNG (kartu angka) ===== */
+.tk{display:inline-block;height:1.2em;overflow:hidden;vertical-align:bottom;line-height:1.2}
+.tk i{display:block;font-style:normal;white-space:pre;animation:tk 1.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes tk{from{transform:none}}
 /* ===== LOADING SETELAH MASUK ===== */
 .ld{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#f4ecd6;background:radial-gradient(520px 420px at 50% 42%,#04785766,transparent 70%),linear-gradient(125deg,#064e3b,#022c22 46%,#071b16)}
 .ld-o{position:relative;width:132px;height:132px;display:grid;place-items:center}
@@ -2557,6 +2561,20 @@ function tickClock(){
  const k=clk();a.innerHTML=k.t;document.getElementById('clk-d').textContent=k.d;document.getElementById('clk-z').textContent=k.z;
 }
 setInterval(tickClock,1000);
+/* Digit kartu angka bergulung saat halaman dibuka atau nilainya berubah; sesudahnya kembali jadi teks biasa. */
+let tkLama={};
+function ticker(){
+ const baru={},diam=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ document.querySelectorAll('.stats .sc b').forEach((b,n)=>{
+  const v=b.textContent,k=tab+n;baru[k]=v;
+  if(diam||tkLama[k]===v)return;
+  b.style.lineHeight='1.2';
+  b.innerHTML=v.split(' ').map(w=>'<span style="white-space:nowrap">'+[...w].map((c,i)=>/\d/.test(c)?`<span class="tk" aria-hidden="true"><i style="transform:translateY(-${(10+ +c)*5}%);animation-delay:${i*40}ms">${'0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n'.repeat(2).trim()}</i></span>`:esc(c)).join('')+'</span>').join(' ');
+  b.setAttribute('aria-label',v);
+  setTimeout(()=>{b.textContent=v;b.removeAttribute('aria-label')},1300+v.length*40);
+ });
+ tkLama=baru;
+}
 function render(){
  const sbS=document.querySelector('.sbn')?.scrollTop||0; /* innerHTML ganti sidebar: simpan posisi scroll menu */
  R=run(tx);const T=tot();
@@ -2578,6 +2596,7 @@ function render(){
  ${delId?`<div class="modal"><div><div style="font-size:22px;text-align:center"></div><div style="font-weight:700;text-align:center;margin:6px 0">Hapus Transaksi?</div><div style="font-size:12px;color:#6b7280;text-align:center;margin-bottom:17px">Tidak dapat dibatalkan.</div><div style="display:flex;gap:8px"><button class="btn gray" style="flex:1" onclick="delId=null;render()">Batal</button><button class="btn red" style="flex:1" onclick="doDel('${delId}')">Hapus</button></div></div></div>`:''}
  ${delBln?`<div class="modal"><div><div style="font-size:22px;text-align:center"></div><div style="font-weight:700;text-align:center;margin:6px 0">Hapus ${blnIds(delBln).length} transaksi bulan ${MO[delBln]}?</div><div style="font-size:12px;color:#6b7280;text-align:center;margin-bottom:17px">Termasuk dana masuk, tarik dana, dan belanja. Tidak dapat dibatalkan.</div><div style="display:flex;gap:8px"><button class="btn gray" style="flex:1" onclick="delBln=null;render()">Batal</button><button class="btn red" style="flex:1" onclick="doDelBln()">Hapus</button></div></div></div>`:''}`;
  const nv=document.querySelector('.sbn');if(nv)nv.scrollTop=sbS;
+ ticker();
 }
 
 /* ═════════ CETAK (CSS print browser, orientasi per dokumen) ═════════ */
