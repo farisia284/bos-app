@@ -211,9 +211,11 @@ button.sbg{display:flex;align-items:center;justify-content:space-between;width:1
 .em.sm{padding:6px 8px}.sm .emi{width:76px;height:76px;margin-bottom:4px}.sm .emt{width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:12px}.sm .emt .ic{width:18px;height:18px}.sm .emh{font-size:14px}.sm .ema{margin-top:10px}
 @media(prefers-reduced-motion:reduce){.em,.emt{animation:none}}
 
-/* ===== DIGIT GULUNG (kartu angka) ===== */
-.tk{display:inline-block;height:1.2em;overflow:hidden;vertical-align:bottom;line-height:1.2}
-.tk i{display:block;font-style:normal;white-space:pre;animation:tk 1.2s cubic-bezier(.2,.8,.2,1) both}
+/* ===== DIGIT GULUNG =====
+   Tag buatan sendiri (t-k, t-d, t-i) supaya tidak kena gaya span/i/b milik halaman. */
+t-d{display:inline-block;height:1.2em;line-height:1.2;overflow:hidden;vertical-align:bottom}
+t-i{display:block;white-space:pre;animation:tk 1.2s cubic-bezier(.2,.8,.2,1) both}
+t-n{white-space:nowrap}
 @keyframes tk{from{transform:none}}
 /* ===== LOADING SETELAH MASUK ===== */
 .ld{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#f4ecd6;background:radial-gradient(520px 420px at 50% 42%,#04785766,transparent 70%),linear-gradient(125deg,#064e3b,#022c22 46%,#071b16)}
@@ -1556,7 +1558,7 @@ function vDash(){
  const ct=tabs.find(x=>x[0]===dashTab)||tabs[0];
  const cRecent=`  <div class="card"><div class="row" style="margin-bottom:9px"><div class="ct" style="margin:0">Transaksi Terbaru</div><a href="#" style="font-size:12px;font-weight:700;color:#0f766e;text-decoration:none;white-space:nowrap" onclick="go('riwayat');return false">Lihat semua ›</a></div>
    ${recent.length?recent.map(t=>{const c=t.jenis==='debet'?'#16a34a':t.jenis==='tarik'?'#0369a1':'#dc2626',s=t.jenis==='debet'?'+':t.jenis==='tarik'?'⇄ ':'-';
-    return `<div class="row" style="padding:7px 0;border-bottom:1px solid #f0fdf4;cursor:pointer" onclick="go('riwayat')"><div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.uraian)}</div><div style="font-size:10px;color:#9ca3af">${tglS(t.tanggal)}</div></div><b style="color:${c};font-size:13px">${s}${rp(t.jumlah)}</b></div>`}).join('')
+    return `<div class="row" style="padding:7px 0;border-bottom:1px solid #f0fdf4;cursor:pointer" onclick="go('riwayat')"><div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-diam>${esc(t.uraian)}</div><div style="font-size:10px;color:#9ca3af">${tglS(t.tanggal)}</div></div><b style="color:${c};font-size:13px">${s}${rp(t.jumlah)}</b></div>`}).join('')
    :`<div style="text-align:center;color:#9ca3af;padding:20px;font-size:13px">Belum ada data. <a href="#" style="color:#166534" onclick="go('input');return false">+ Input sekarang</a></div>`}
   </div>`;
  /* peringatan di paling atas karena perlu ditindak; grafik dipilih lewat tab supaya halaman tidak panjang */
@@ -2561,18 +2563,52 @@ function tickClock(){
  const k=clk();a.innerHTML=k.t;document.getElementById('clk-d').textContent=k.d;document.getElementById('clk-z').textContent=k.z;
 }
 setInterval(tickClock,1000);
-/* Digit kartu angka bergulung saat halaman dibuka atau nilainya berubah; sesudahnya kembali jadi teks biasa. */
+/* Semua angka di Dashboard & Laporan Gabungan bergulung saat tampil/berubah, lalu kembali jadi teks biasa.
+   Tahun, tanggal, jam, tombol, pilihan, judul halaman, dan uraian transaksi (data-diam) tidak digulung. */
+const TK_DIAM='select,button,label,input,textarea,.clk,.yr,.sampul,.pgh,[data-diam],t-k';
+const TK_TGL=/\d{1,2}[\s\/-](?:Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)[a-z]*(?:[\s\/-]\d{4})?|\d{1,4}[\/-]\d{1,2}[\/-]\d{2,4}|\d{1,2}[:.]\d{2}\s*WIB/g;
+const TK_KOLOM='0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n'.repeat(2).trim();
+const tkAngka=v=>{
+ const tgl=[...v.matchAll(TK_TGL)].map(m=>[m.index,m.index+m[0].length]);
+ return[...v.matchAll(/\d+(?:[.,]\d+)*/g)].filter(m=>!/^(19|20)\d\d$/.test(m[0])&&!tgl.some(([a,b])=>m.index>=a&&m.index<b));
+};
+function tkGulung(t,angka){
+ const v=t.data,el=document.createElement('t-k');let p=0,d=0,h='';
+ for(const m of angka){
+  h+=esc(v.slice(p,m.index))+'<t-n>'+[...m[0]].map(c=>/\d/.test(c)?`<t-d><t-i style="transform:translateY(-${(10+ +c)*5}%);animation-delay:${Math.min(d++,12)*40}ms">${TK_KOLOM}</t-i></t-d>`:c).join('')+'</t-n>';
+  p=m.index+m[0].length;
+ }
+ el.innerHTML=h+esc(v.slice(p));el.setAttribute('aria-label',v);
+ t.replaceWith(el);
+ setTimeout(()=>el.replaceWith(t),1800);
+}
+/* teks di dalam SVG (grafik) tidak bisa memakai kolom HTML: digitnya diputar lalu berhenti dari kiri */
+function tkSvg(t,angka){
+ const v=t.data,posisi=angka.flatMap(m=>[...m[0]].map((c,i)=>/\d/.test(c)?m.index+i:-1)).filter(i=>i>=0),t0=performance.now();
+ (function f(now){
+  const a=[...v];let n=0;
+  posisi.forEach((i,k)=>{if(now-t0<600+k*120){a[i]=Math.floor(Math.random()*10);n++}});
+  t.data=n?a.join(''):v;
+  if(n&&t.isConnected)requestAnimationFrame(f);else t.data=v;
+ })(t0);
+}
+function tkTeks(root,lewati){
+ if(!root||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),ns=[];
+ while(w.nextNode())ns.push(w.currentNode);
+ ns.forEach(t=>{
+  const el=t.parentElement,angka=tkAngka(t.data);
+  if(!angka.length||el.closest(TK_DIAM)||(lewati&&lewati(t.data)))return;
+  el.closest('svg')?tkSvg(t,angka):tkGulung(t,angka);
+ });
+}
 let tkLama={};
 function ticker(){
- const baru={},diam=matchMedia('(prefers-reduced-motion:reduce)').matches;
- document.querySelectorAll('.stats .sc b').forEach((b,n)=>{
-  const v=b.textContent,k=tab+n;baru[k]=v;
-  if(diam||tkLama[k]===v)return;
-  b.style.lineHeight='1.2';
-  b.innerHTML=v.split(' ').map(w=>'<span style="white-space:nowrap">'+[...w].map((c,i)=>/\d/.test(c)?`<span class="tk" aria-hidden="true"><i style="transform:translateY(-${(10+ +c)*5}%);animation-delay:${i*40}ms">${'0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n'.repeat(2).trim()}</i></span>`:esc(c)).join('')+'</span>').join(' ');
-  b.setAttribute('aria-label',v);
-  setTimeout(()=>{b.textContent=v;b.removeAttribute('aria-label')},1300+v.length*40);
- });
+ const baru={};
+ if(tab==='dashboard'||tab==='gabungan'){
+  let n=0;
+  document.querySelectorAll('.top .kas,main').forEach(r=>tkTeks(r,v=>{const k=tab+n++;baru[k]=v;return tkLama[k]===v}));
+ }
  tkLama=baru;
 }
 function render(){
@@ -2586,7 +2622,7 @@ function render(){
    <button class="rfb tm" title="Ganti mode terang/gelap" aria-label="Ganti mode terang atau gelap" onclick="temaTgl()">${ico('moon')}${ico('sun')}</button>
    <button class="rfb" title="Muat ulang data" aria-label="Muat ulang data" onclick="refresh(this)">${ico('refresh')}</button>
    <div class="yr"><span>Sumber</span><select onchange="switchSrc(this.value)">${SRCS.map(s=>`<option value="${s.id}"${s.id===SRC?' selected':''}>${esc(s.nama)}</option>`).join('')}</select></div><div class="yr"><span>TA</span><select onchange="switchYr(this.value)">${yearList().map(y=>`<option value="${y}"${String(y)===yr?' selected':''}>${y}</option>`).join('')}</select></div>
-   <div style="text-align:right;font-size:10px;line-height:1.4"><div>Bank <b>${rp(T.bank)}</b></div><div>Tunai <b>${rp(T.tunai)}</b></div></div></div>
+   <div class="kas" style="text-align:right;font-size:10px;line-height:1.4"><div>Bank <b>${rp(T.bank)}</b></div><div>Tunai <b>${rp(T.tunai)}</b></div></div></div>
   </div>
  <main>${pgHead()}${views[tab]()}</main></div></div>
  ${wipeAsk?`<div class="modal"><div><div style="font-size:22px;text-align:center"></div><div style="font-weight:700;text-align:center;margin:6px 0">Hapus SEMUA data ${esc(srcNama(SRC))} ${yr}?</div><div style="font-size:12px;color:#6b7280;text-align:center;margin-bottom:10px">${tx.length} transaksi tahun ${yr} akan dihapus dan tidak bisa dibatalkan. Masukkan password akun untuk melanjutkan.</div>
@@ -2933,13 +2969,17 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 
 /* Tooltip grafik: hover di PC, ketuk di tablet. Isi dari atribut data-tip, "|" = baris baru */
 const tip=document.createElement('div');tip.id='tip';document.body.appendChild(tip);
+let tipEl=null;
 function showTip(e){
  const el=e.target.closest&&e.target.closest('[data-tip]');
- if(!el){tip.style.display='none';return}
+ if(!el){tip.style.display='none';tipEl=null;return}
+ if(el===tipEl&&tip.style.display==='block')return;
+ tipEl=el;
  tip.textContent=el.dataset.tip.replace(/\|/g,'\n');tip.style.display='block';
- const r=el.getBoundingClientRect(),w=tip.offsetWidth;
+ const r=el.getBoundingClientRect(),w=tip.offsetWidth,hTip=tip.offsetHeight;
+ tkTeks(tip);
  tip.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2))+'px';
- tip.style.top=Math.max(6,r.top-tip.offsetHeight-8)+'px';
+ tip.style.top=Math.max(6,r.top-hTip-8)+'px';
 }
 document.addEventListener('pointerover',showTip);document.addEventListener('pointerdown',showTip);
 </script>
